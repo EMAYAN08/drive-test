@@ -1,28 +1,36 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode, type RefObject } from "react";
 import type { Visual } from "../data/guide";
 import { SignSvg } from "./signs";
+import {
+  MotionPathCar,
+  PlayPauseControl,
+  useDiagramPlayback,
+  useStepAutoPlay,
+} from "./motion";
 
 // ==================== SHARED PRECISION SVG PRIMITIVES ====================
 type CarTone = "ego" | "other" | "parked" | "bus" | "emergency";
 
 function CarSprite({
-  x,
-  y,
+  x = 0,
+  y = 0,
   angle = 0,
   scale = 1,
   tone = "ego",
   wheelAngle = 0,
   signal,
   showWheels = false,
+  smooth = false,
 }: {
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
   angle?: number;
   scale?: number;
   tone?: CarTone;
   wheelAngle?: number;
   signal?: "left" | "right";
   showWheels?: boolean;
+  smooth?: boolean;
 }) {
   const palette: Record<CarTone, { body: string; roof: string; rim: string }> = {
     ego: { body: "#2563EB", roof: "#3B82F6", rim: "#93C5FD" },
@@ -38,23 +46,36 @@ function CarSprite({
   const hw = w / 2;
   const hh = h / 2;
 
+  const transformStyle = smooth
+    ? { transform: `translate(${x}px, ${y}px) rotate(${angle}deg) scale(${scale})` }
+    : undefined;
+  const transformAttr = smooth ? undefined : `translate(${x} ${y}) rotate(${angle}) scale(${scale})`;
+
   return (
-    <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${scale})`}>
+    <g
+      transform={transformAttr}
+      style={transformStyle}
+      className={smooth ? "svg-smooth" : undefined}
+    >
       {/* Soft ground shadow */}
       <rect x={-hw + 1.2} y={-hh + 2} width={w} height={h} rx="6" fill="#020617" opacity="0.45" />
 
-      {/* Wheels (optional or turned front wheels for Hill/Left-turn diagrams) */}
+      {/* Wheels (optional or turned front wheels for Hill/Parallel/Left-turn diagrams) */}
       {(showWheels || wheelAngle !== 0) && (
         <g>
           {/* Rear wheels (always straight) */}
           <rect x={-hw - 2.6} y={hh - 13} width="3.6" height="9" rx="1.4" fill="#0F172A" stroke="#94A3B8" strokeWidth="0.7" />
           <rect x={hw - 1} y={hh - 13} width="3.6" height="9" rx="1.4" fill="#0F172A" stroke="#94A3B8" strokeWidth="0.7" />
-          {/* Front wheels (steerable) */}
-          <g transform={`translate(${-hw - 0.8} ${-hh + 9}) rotate(${wheelAngle})`}>
-            <rect x="-1.9" y="-4.8" width="3.8" height="9.6" rx="1.4" fill="#0F172A" stroke="#FACC15" strokeWidth="1.1" />
+          {/* Front wheels (steerable with smooth CSS transition) */}
+          <g transform={`translate(${-hw - 0.8} ${-hh + 9})`}>
+            <g className="svg-wheel-smooth" style={{ transform: `rotate(${wheelAngle}deg)` }}>
+              <rect x="-1.9" y="-4.8" width="3.8" height="9.6" rx="1.4" fill="#0F172A" stroke="#FACC15" strokeWidth="1.1" />
+            </g>
           </g>
-          <g transform={`translate(${hw + 0.8} ${-hh + 9}) rotate(${wheelAngle})`}>
-            <rect x="-1.9" y="-4.8" width="3.8" height="9.6" rx="1.4" fill="#0F172A" stroke="#FACC15" strokeWidth="1.1" />
+          <g transform={`translate(${hw + 0.8} ${-hh + 9})`}>
+            <g className="svg-wheel-smooth" style={{ transform: `rotate(${wheelAngle}deg)` }}>
+              <rect x="-1.9" y="-4.8" width="3.8" height="9.6" rx="1.4" fill="#0F172A" stroke="#FACC15" strokeWidth="1.1" />
+            </g>
           </g>
         </g>
       )}
@@ -89,13 +110,17 @@ function CarSprite({
         </>
       )}
 
-      {/* Emergency light bar */}
+      {/* Emergency light bar (alternating red/blue flash) */}
       {tone === "emergency" && (
         <g>
-          <rect x={-7.5} y={-3} width="7" height="4.2" rx="1" fill="#EF4444" />
-          <rect x="0.5" y={-3} width="7" height="4.2" rx="1" fill="#3B82F6" />
-          <circle cx="-4" cy="-0.9" r="5" fill="#EF4444" opacity="0.28" />
-          <circle cx="4" cy="-0.9" r="5" fill="#3B82F6" opacity="0.28" />
+          <g className="anim-flash-a">
+            <rect x={-7.5} y={-3} width="7" height="4.2" rx="1" fill="#EF4444" />
+            <circle cx="-4" cy="-0.9" r="6.5" fill="#EF4444" opacity="0.35" />
+          </g>
+          <g className="anim-flash-b">
+            <rect x="0.5" y={-3} width="7" height="4.2" rx="1" fill="#3B82F6" />
+            <circle cx="4" cy="-0.9" r="6.5" fill="#3B82F6" opacity="0.35" />
+          </g>
         </g>
       )}
 
@@ -105,21 +130,21 @@ function CarSprite({
       <rect x={-hw + 2.4} y={hh - 2.2} width="4.2" height="1.8" rx="0.7" fill="#EF4444" />
       <rect x={hw - 6.6} y={hh - 2.2} width="4.2" height="1.8" rx="0.7" fill="#EF4444" />
 
-      {/* Turn indicator glow */}
+      {/* Turn indicator blink */}
       {signal === "left" && (
-        <g>
-          <circle cx={-hw + 1.5} cy={-hh + 2.5} r="4.5" fill="#F59E0B" opacity="0.38" />
-          <circle cx={-hw + 1.5} cy={-hh + 2.5} r="2.2" fill="#FBBF24" />
-          <circle cx={-hw + 1.5} cy={hh - 2.5} r="3.4" fill="#F59E0B" opacity="0.35" />
-          <circle cx={-hw + 1.5} cy={hh - 2.5} r="1.8" fill="#FBBF24" />
+        <g className="anim-signal">
+          <circle cx={-hw + 1.5} cy={-hh + 2.5} r="5.2" fill="#F59E0B" opacity="0.42" />
+          <circle cx={-hw + 1.5} cy={-hh + 2.5} r="2.3" fill="#FBBF24" />
+          <circle cx={-hw + 1.5} cy={hh - 2.5} r="3.8" fill="#F59E0B" opacity="0.38" />
+          <circle cx={-hw + 1.5} cy={hh - 2.5} r="1.9" fill="#FBBF24" />
         </g>
       )}
       {signal === "right" && (
-        <g>
-          <circle cx={hw - 1.5} cy={-hh + 2.5} r="4.5" fill="#F59E0B" opacity="0.38" />
-          <circle cx={hw - 1.5} cy={-hh + 2.5} r="2.2" fill="#FBBF24" />
-          <circle cx={hw - 1.5} cy={hh - 2.5} r="3.4" fill="#F59E0B" opacity="0.35" />
-          <circle cx={hw - 1.5} cy={hh - 2.5} r="1.8" fill="#FBBF24" />
+        <g className="anim-signal">
+          <circle cx={hw - 1.5} cy={-hh + 2.5} r="5.2" fill="#F59E0B" opacity="0.42" />
+          <circle cx={hw - 1.5} cy={-hh + 2.5} r="2.3" fill="#FBBF24" />
+          <circle cx={hw - 1.5} cy={hh - 2.5} r="3.8" fill="#F59E0B" opacity="0.38" />
+          <circle cx={hw - 1.5} cy={hh - 2.5} r="1.9" fill="#FBBF24" />
         </g>
       )}
     </g>
@@ -152,25 +177,37 @@ function DiagramShell({
   label,
   interactive,
   controls,
+  headerRight,
   footer,
+  containerRef,
+  paused = false,
   children,
 }: {
   label: string;
   interactive?: boolean;
   controls?: ReactNode;
+  headerRight?: ReactNode;
   footer?: ReactNode;
+  containerRef?: RefObject<HTMLDivElement | null>;
+  paused?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-deep text-slate-100 overflow-hidden shadow-sm">
+    <div
+      ref={containerRef}
+      className={`rounded-xl border border-line bg-deep text-slate-100 overflow-hidden shadow-sm ${paused ? "anim-paused" : ""}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-950/70 border-b border-slate-800">
         <span className="font-mono text-[11px] uppercase tracking-wider text-slate-300">{label}</span>
-        {interactive && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue/25 border border-sky-400/30 px-2 py-0.5 font-mono text-[10px] font-medium text-sky-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-            Interactive
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {interactive && !headerRight && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue/25 border border-sky-400/30 px-2 py-0.5 font-mono text-[10px] font-medium text-sky-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+              Interactive
+            </span>
+          )}
+          {headerRight}
+        </div>
       </div>
       {controls && <div className="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800">{controls}</div>}
       <div className="p-3 bg-asphalt">{children}</div>
@@ -187,7 +224,10 @@ function SteeringGauge({ angle, label }: { angle: number; label: string }) {
   return (
     <div className="flex items-center gap-2.5 rounded-lg bg-slate-900/95 border border-slate-700/80 px-2.5 py-1.5">
       <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-        <g transform={`rotate(${angle} 18 18)`}>
+        <g
+          className="svg-smooth"
+          style={{ transform: `rotate(${angle}deg)`, transformOrigin: "18px 18px" }}
+        >
           <circle cx="18" cy="18" r="13.5" fill="none" stroke="#CBD5E1" strokeWidth="3.2" />
           <rect x="16.2" y="3.5" width="3.6" height="4.2" rx="1" fill="#38BDF8" />
           <line x1="6" y1="18" x2="30" y2="18" stroke="#94A3B8" strokeWidth="2.8" />
@@ -203,10 +243,16 @@ function SteeringGauge({ angle, label }: { angle: number; label: string }) {
   );
 }
 
-// ==================== 1. INTERACTIVE HILL PARKING ====================
+// ==================== 1. ANIMATED INTERACTIVE HILL PARKING ====================
 function HillDiagram() {
   const uid = useId().replace(/:/g, "");
-  const [mode, setMode] = useState<"down" | "upCurb" | "upNoCurb">("down");
+  const modes = ["down", "upCurb", "upNoCurb"] as const;
+  const [mode, setMode] = useState<(typeof modes)[number]>("down");
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active, 2900, () => {
+    setMode((curr) => modes[(modes.indexOf(curr) + 1) % modes.length]);
+  });
 
   const cfg = {
     down: {
@@ -240,8 +286,17 @@ function HillDiagram() {
 
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Hill Parking · Bird’s-Eye Wheel Angle"
       interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          label="hill parking animation"
+        />
+      }
       controls={
         <div className="flex flex-wrap gap-1.5">
           {(
@@ -254,7 +309,10 @@ function HillDiagram() {
             <button
               key={id}
               type="button"
-              onClick={() => setMode(id)}
+              onClick={() => {
+                setMode(id);
+                pb.setPlaying(false);
+              }}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                 mode === id
                   ? "bg-blue text-white shadow-sm"
@@ -270,28 +328,30 @@ function HillDiagram() {
     >
       <svg viewBox="0 0 360 190" className="w-full h-auto block" role="img" aria-label={cfg.title}>
         <ArrowMarkers idPrefix={uid} />
-        {/* Roadway */}
         <rect x="0" y="0" width="360" height="190" rx="8" fill="#1E293B" />
-        {/* Centre yellow line on left */}
         <line x1="60" y1="8" x2="60" y2="182" stroke="#FACC15" strokeWidth="3" strokeDasharray="12 10" />
         <text x="30" y="98" textAnchor="middle" fill="#94A3B8" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
           LANE
         </text>
 
-        {/* Slope direction chevrons */}
-        <g opacity="0.45" stroke="#94A3B8" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {/* Animated slope direction chevrons */}
+        <g stroke="#94A3B8" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
           {cfg.slopeDir === "down" ? (
             <>
-              <path d="M88 64 L98 52 L108 64" />
-              <path d="M88 80 L98 68 L108 80" />
+              <g className="anim-chevron-up">
+                <path d="M88 64 L98 52 L108 64" />
+                <path d="M88 80 L98 68 L108 80" />
+              </g>
               <text x="98" y="42" textAnchor="middle" fill="#CBD5E1" stroke="none" fontSize="9" fontFamily="JetBrains Mono, monospace">
                 DOWNHILL ↑
               </text>
             </>
           ) : (
             <>
-              <path d="M88 124 L98 136 L108 124" />
-              <path d="M88 108 L98 120 L108 108" />
+              <g className="anim-chevron-down">
+                <path d="M88 124 L98 136 L108 124" />
+                <path d="M88 108 L98 120 L108 108" />
+              </g>
               <text x="98" y="154" textAnchor="middle" fill="#CBD5E1" stroke="none" fontSize="9" fontFamily="JetBrains Mono, monospace">
                 ROLL BACK ↓
               </text>
@@ -312,7 +372,6 @@ function HillDiagram() {
           <>
             <line x1="192" y1="0" x2="192" y2="190" stroke="#F8FAFC" strokeWidth="2.5" />
             <rect x="194" y="0" width="166" height="190" fill="#3F3F46" />
-            {/* Gravel texture dots */}
             <g fill="#71717A" opacity="0.7">
               <circle cx="210" cy="30" r="1.5" />
               <circle cx="228" cy="52" r="1.8" />
@@ -328,17 +387,18 @@ function HillDiagram() {
           </>
         )}
 
-        {/* Roll-catch path */}
+        {/* Flowing golden roll-catch trajectory */}
         <path
           d={cfg.rollPath}
           fill="none"
           stroke="#FACC15"
-          strokeWidth="2.6"
-          strokeDasharray="5 4"
+          strokeWidth="2.8"
+          strokeDasharray="6 4"
+          className="anim-dash"
           markerEnd={`url(#${uid}-amber)`}
         />
 
-        {/* Car facing UP with turned front wheels only */}
+        {/* Car facing UP with smoothly turning front wheels */}
         <CarSprite x={148} y={96} angle={0} scale={1.5} tone="ego" wheelAngle={cfg.wheel} showWheels />
 
         {/* Callout panel on right */}
@@ -360,10 +420,15 @@ function HillDiagram() {
   );
 }
 
-// ==================== 2. INTERACTIVE 4-STEP PARALLEL PARK (RIGHT CURB!) ====================
+// ==================== 2. ANIMATED 4-STEP PARALLEL PARK (RIGHT CURB) ====================
 function ParallelDiagram() {
   const uid = useId().replace(/:/g, "");
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active, 2300, () => {
+    setStep((s) => (s === 4 ? 1 : ((s + 1) as 1 | 2 | 3 | 4)));
+  });
 
   const steps = {
     1: {
@@ -398,8 +463,21 @@ function ParallelDiagram() {
 
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Parallel Parking · Right-Hand Traffic (≤ 30 cm Curb)"
       interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setStep(1);
+            pb.setPlaying(true);
+          }}
+          label="parallel parking animation"
+        />
+      }
       controls={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
@@ -407,7 +485,10 @@ function ParallelDiagram() {
               <button
                 key={n}
                 type="button"
-                onClick={() => setStep(n)}
+                onClick={() => {
+                  setStep(n);
+                  pb.setPlaying(false);
+                }}
                 className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
                   step === n ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
@@ -423,11 +504,8 @@ function ParallelDiagram() {
     >
       <svg viewBox="0 0 360 220" className="w-full h-auto block" role="img" aria-label={`Parallel parking step ${step}`}>
         <ArrowMarkers idPrefix={uid} />
-        {/* Roadway */}
         <rect x="0" y="0" width="360" height="220" rx="8" fill="#1E293B" />
-        {/* Centre dashed yellow line left */}
         <line x1="78" y1="8" x2="78" y2="212" stroke="#FACC15" strokeWidth="2.6" strokeDasharray="10 8" />
-        {/* Travel lane arrow */}
         <line x1="132" y1="185" x2="132" y2="145" stroke="#64748B" strokeWidth="2.5" markerEnd={`url(#${uid}-white)`} />
         <text x="132" y="202" textAnchor="middle" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
           TRAVEL ↑
@@ -446,7 +524,7 @@ function ParallelDiagram() {
         {/* Highlight target stall */}
         <rect x="224" y="92" width="40" height="66" rx="4" fill="#0B5ED7" opacity="0.16" stroke="#38BDF8" strokeWidth="1.2" strokeDasharray="4 3" />
 
-        {/* Lead parked car (top) and Rear parked car (bottom) — ZERO overlap */}
+        {/* Lead & Rear parked cars — ZERO overlap */}
         <CarSprite x={244} y={54} angle={0} scale={1.1} tone="parked" />
         <CarSprite x={244} y={184} angle={0} scale={1.1} tone="parked" />
         <text x="244" y="24" textAnchor="middle" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
@@ -472,10 +550,18 @@ function ParallelDiagram() {
           </g>
         )}
 
-        {/* Trajectory arrow */}
-        <path d={steps.path} fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="5 3" markerEnd={`url(#${uid}-blue)`} />
+        {/* Animated trajectory arrow */}
+        <path
+          d={steps.path}
+          fill="none"
+          stroke="#38BDF8"
+          strokeWidth="2.4"
+          strokeDasharray="6 4"
+          className="anim-dash"
+          markerEnd={`url(#${uid}-blue)`}
+        />
 
-        {/* Ego car */}
+        {/* Smoothly gliding Ego car */}
         <CarSprite
           x={steps.ego.x}
           y={steps.ego.y}
@@ -484,43 +570,62 @@ function ParallelDiagram() {
           tone="ego"
           wheelAngle={steps.ego.wheel}
           signal={steps.ego.sig}
-          showWheels={step === 2 || step === 3}
+          showWheels
+          smooth
         />
       </svg>
     </DiagramShell>
   );
 }
 
-// ==================== 3. INTERACTIVE ROUNDABOUT EXIT SELECTOR ====================
+// ==================== 3. ANIMATED INTERACTIVE ROUNDABOUT ====================
 function RoundaboutDiagram() {
   const uid = useId().replace(/:/g, "");
   const [exit, setExit] = useState<"right" | "straight" | "left">("straight");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
 
   const paths = {
     right: {
-      d: "M204 208 V162 Q204 128 242 128 H320",
-      car: { x: 242, y: 128, angle: 90, sig: "right" as const },
+      d: "M204 208 V162 Q204 128 242 128 H326",
+      duration: 3200,
       laneBadge: "RIGHT LANE",
       caption: "1st Exit (Right): Enter from RIGHT lane, signal right on approach, yield to circulating cars & crosswalks, exit immediately.",
     },
     straight: {
-      d: "M204 208 V158 A50 50 0 0 0 204 62 V14",
-      car: { x: 229, y: 108, angle: -25, sig: "right" as const },
+      d: "M204 208 V158 A50 50 0 0 0 204 62 V12",
+      duration: 4200,
       laneBadge: "RIGHT LANE",
       caption: "2nd Exit (Straight): Stay in outer/right lane (or as lane arrows direct), signal RIGHT once past the 1st exit, shoulder-check, exit straight.",
     },
     left: {
-      d: "M186 208 V152 A38 38 0 1 0 144 100 H42",
-      car: { x: 162, y: 74, angle: -115, sig: "right" as const },
+      d: "M186 208 V152 A38 38 0 1 0 144 100 H36",
+      duration: 5000,
       laneBadge: "LEFT / INNER LANE",
       caption: "3rd Exit (Left): Enter from LEFT (inner) lane, circulate counter-clockwise past the 2nd exit, signal RIGHT, shoulder-check, and exit left.",
     },
   }[exit];
 
+  // Counter-clockwise circulating priority car path around outer-mid ring
+  const circPath = "M 180 160 A 50 50 0 1 0 180 60 A 50 50 0 1 0 180 160";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Multi-Lane Roundabout · Counter-Clockwise"
       interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="roundabout animation"
+        />
+      }
       controls={
         <div className="flex flex-wrap gap-1.5">
           {(
@@ -533,7 +638,11 @@ function RoundaboutDiagram() {
             <button
               key={id}
               type="button"
-              onClick={() => setExit(id)}
+              onClick={() => {
+                setExit(id);
+                setResetCount((c) => c + 1);
+                pb.setPlaying(true);
+              }}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                 exit === id ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
               }`}
@@ -555,8 +664,8 @@ function RoundaboutDiagram() {
 
         {/* Outer circular asphalt */}
         <circle cx="180" cy="110" r="68" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
-        {/* Dashed lane divider inside circle */}
         <circle cx="180" cy="110" r="48" fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeDasharray="6 6" />
+
         {/* Central island */}
         <circle cx="180" cy="110" r="26" fill="#15803D" stroke="#CBD5E1" strokeWidth="3" />
         <text x="180" y="108" textAnchor="middle" fill="#FFFFFF" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
@@ -566,13 +675,12 @@ function RoundaboutDiagram() {
           YIELD IN
         </text>
 
-        {/* Median islands + Crosswalks on legs */}
+        {/* Median islands + Crosswalks */}
         <line x1="180" y1="176" x2="180" y2="220" stroke="#FACC15" strokeWidth="2.5" />
         <line x1="180" y1="0" x2="180" y2="44" stroke="#FACC15" strokeWidth="2.5" />
         <line x1="0" y1="110" x2="114" y2="110" stroke="#FACC15" strokeWidth="2.5" />
         <line x1="246" y1="110" x2="360" y2="110" stroke="#FACC15" strokeWidth="2.5" />
 
-        {/* Crosswalk stripes */}
         <g stroke="#E2E8F0" strokeWidth="2" strokeDasharray="3 3" opacity="0.7">
           <line x1="152" y1="184" x2="208" y2="184" />
           <line x1="152" y1="36" x2="208" y2="36" />
@@ -584,20 +692,42 @@ function RoundaboutDiagram() {
         <polygon points="184,168 190,168 187,174" fill="#F8FAFC" />
         <polygon points="196,168 202,168 199,174" fill="#F8FAFC" />
 
-        {/* Highlighted trajectory */}
+        {/* Flowing trajectory */}
         <path
           d={paths.d}
           fill="none"
           stroke="#38BDF8"
-          strokeWidth="3.2"
+          strokeWidth="3"
+          strokeDasharray="8 5"
           strokeLinecap="round"
+          className="anim-dash"
           markerEnd={`url(#${uid}-blue)`}
         />
 
-        {/* Circulating car that has priority */}
-        <CarSprite x={128} y={120} angle={172} scale={0.78} tone="other" />
-        {/* Ego car with right exit blinker */}
-        <CarSprite x={paths.car.x} y={paths.car.y} angle={paths.car.angle} scale={0.85} tone="ego" signal={paths.car.sig} />
+        {/* Live circulating priority car */}
+        <MotionPathCar
+          pathD={circPath}
+          durationMs={6200}
+          active={pb.active}
+          phase={0.62}
+          holdStart={0}
+          holdEnd={0}
+        >
+          <CarSprite scale={0.76} tone="other" />
+        </MotionPathCar>
+
+        {/* Live Ego car gliding smoothly through the chosen exit */}
+        <MotionPathCar
+          pathD={paths.d}
+          durationMs={paths.duration}
+          active={pb.active}
+          phase={0.05}
+          holdStart={0.06}
+          holdEnd={0.14}
+          resetKey={`${exit}-${resetCount}`}
+        >
+          <CarSprite scale={0.84} tone="ego" signal="right" />
+        </MotionPathCar>
 
         {/* Entry badge */}
         <rect x="228" y="182" width="118" height="24" rx="5" fill="#1E293B" stroke="#38BDF8" strokeWidth="1" />
@@ -609,17 +739,22 @@ function RoundaboutDiagram() {
   );
 }
 
-// ==================== 4. PAVEMENT LINES (6-PANEL ATLAS) ====================
+// ==================== 4. ANIMATED PAVEMENT LINES (6-PANEL ATLAS) ====================
 function LinesDiagram() {
+  const pb = useDiagramPlayback(true);
   const panels = [
     {
       title: "Broken Yellow",
       sub: "Pass both ways when clear",
       render: (
         <>
-          <line x1="56" y1="8" x2="56" y2="78" stroke="#FACC15" strokeWidth="3" strokeDasharray="10 8" />
-          <CarSprite x={82} y={50} angle={0} scale={0.62} tone="ego" />
-          <CarSprite x={30} y={32} angle={180} scale={0.62} tone="other" />
+          <line x1="56" y1="4" x2="56" y2="82" stroke="#FACC15" strokeWidth="3" strokeDasharray="10 8" className="anim-dash-rev" />
+          <MotionPathCar pathD="M82 78 V8" durationMs={3200} active={pb.active} phase={0.3} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="ego" />
+          </MotionPathCar>
+          <MotionPathCar pathD="M30 8 V78" durationMs={3200} active={pb.active} phase={0.15} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
         </>
       ),
     },
@@ -628,10 +763,14 @@ function LinesDiagram() {
       sub: "No passing either way",
       render: (
         <>
-          <line x1="53.5" y1="8" x2="53.5" y2="78" stroke="#FACC15" strokeWidth="2.6" />
-          <line x1="58.5" y1="8" x2="58.5" y2="78" stroke="#FACC15" strokeWidth="2.6" />
-          <CarSprite x={82} y={48} angle={0} scale={0.62} tone="ego" />
-          <CarSprite x={30} y={36} angle={180} scale={0.62} tone="other" />
+          <line x1="53.5" y1="6" x2="53.5" y2="80" stroke="#FACC15" strokeWidth="2.6" />
+          <line x1="58.5" y1="6" x2="58.5" y2="80" stroke="#FACC15" strokeWidth="2.6" />
+          <MotionPathCar pathD="M82 78 V8" durationMs={3400} active={pb.active} phase={0.45} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="ego" />
+          </MotionPathCar>
+          <MotionPathCar pathD="M30 8 V78" durationMs={3400} active={pb.active} phase={0.4} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
         </>
       ),
     },
@@ -640,10 +779,12 @@ function LinesDiagram() {
       sub: "Pass only if broken is YOUR side",
       render: (
         <>
-          <line x1="53.5" y1="8" x2="53.5" y2="78" stroke="#FACC15" strokeWidth="2.6" />
-          <line x1="58.5" y1="8" x2="58.5" y2="78" stroke="#FACC15" strokeWidth="2.6" strokeDasharray="9 7" />
-          <CarSprite x={82} y={50} angle={0} scale={0.62} tone="ego" />
-          <text x="82" y="18" textAnchor="middle" fill="#4ADE80" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          <line x1="53.5" y1="6" x2="53.5" y2="80" stroke="#FACC15" strokeWidth="2.6" />
+          <line x1="58.5" y1="6" x2="58.5" y2="80" stroke="#FACC15" strokeWidth="2.6" strokeDasharray="9 7" className="anim-dash-rev" />
+          <MotionPathCar pathD="M82 78 V8" durationMs={3000} active={pb.active} phase={0.35} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="ego" />
+          </MotionPathCar>
+          <text x="82" y="16" textAnchor="middle" fill="#4ADE80" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
             OK ↑
           </text>
         </>
@@ -654,9 +795,13 @@ function LinesDiagram() {
       sub: "Same direction · lane change OK",
       render: (
         <>
-          <line x1="56" y1="8" x2="56" y2="78" stroke="#F8FAFC" strokeWidth="2.6" strokeDasharray="10 8" />
-          <CarSprite x={82} y={54} angle={0} scale={0.62} tone="ego" signal="left" />
-          <CarSprite x={30} y={34} angle={0} scale={0.62} tone="other" />
+          <line x1="56" y1="4" x2="56" y2="82" stroke="#F8FAFC" strokeWidth="2.6" strokeDasharray="10 8" className="anim-dash-rev" />
+          <MotionPathCar pathD="M82 78 C82 54 34 46 34 8" durationMs={3600} active={pb.active} phase={0.2} holdStart={0.05} holdEnd={0.1}>
+            <CarSprite scale={0.6} tone="ego" signal="left" />
+          </MotionPathCar>
+          <MotionPathCar pathD="M30 78 V8" durationMs={4600} active={pb.active} phase={0.65} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.58} tone="other" />
+          </MotionPathCar>
         </>
       ),
     },
@@ -665,9 +810,13 @@ function LinesDiagram() {
       sub: "Same direction · stay in lane",
       render: (
         <>
-          <line x1="56" y1="8" x2="56" y2="78" stroke="#F8FAFC" strokeWidth="3" />
-          <CarSprite x={82} y={46} angle={0} scale={0.62} tone="ego" />
-          <CarSprite x={30} y={42} angle={0} scale={0.62} tone="other" />
+          <line x1="56" y1="6" x2="56" y2="80" stroke="#F8FAFC" strokeWidth="3" />
+          <MotionPathCar pathD="M82 78 V8" durationMs={3500} active={pb.active} phase={0.4} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="ego" />
+          </MotionPathCar>
+          <MotionPathCar pathD="M30 78 V8" durationMs={3500} active={pb.active} phase={0.55} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
         </>
       ),
     },
@@ -680,7 +829,9 @@ function LinesDiagram() {
           <line x1="74" y1="6" x2="74" y2="80" stroke="#F8FAFC" strokeWidth="2.6" />
           <circle cx="90" cy="48" r="5" fill="none" stroke="#F8FAFC" strokeWidth="1.6" />
           <circle cx="90" cy="34" r="5" fill="none" stroke="#F8FAFC" strokeWidth="1.6" />
-          <CarSprite x={40} y={44} angle={0} scale={0.65} tone="ego" />
+          <MotionPathCar pathD="M40 78 V8" durationMs={3200} active={pb.active} phase={0.45} holdStart={0} holdEnd={0}>
+            <CarSprite scale={0.62} tone="ego" />
+          </MotionPathCar>
         </>
       ),
     },
@@ -688,7 +839,10 @@ function LinesDiagram() {
 
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Pavement Markings · Yellow (Opposite) vs White (Same Direction)"
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="pavement lines animation" />}
       footer="Quick rule: Yellow always separates oncoming traffic. White separates lanes travelling the same way."
     >
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -706,12 +860,22 @@ function LinesDiagram() {
   );
 }
 
-// ==================== 5. TRAFFIC LIGHTS + NS FLASHING GREEN + OVERHEAD GANTRY ====================
+// ==================== 5. ANIMATED TRAFFIC LIGHTS + NS FLASHING GREEN + BRIDGE LANES ====================
 function LightsDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [lamp, setLamp] = useState<"red" | "green" | "amber">("green");
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active, 1900, () => {
+    setLamp((c) => (c === "red" ? "green" : c === "green" ? "amber" : "red"));
+  });
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Signals · Standard Stack, NS Flashing Green & Bridge Lanes"
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="traffic signals animation" />}
       footer="Nova Scotia’s flashing green holds opposing traffic on RED — a protected advance left/straight/right phase."
     >
       <svg viewBox="0 0 360 175" className="w-full h-auto block" role="img" aria-label="Traffic signal meanings in Nova Scotia">
@@ -721,12 +885,12 @@ function LightsDiagram() {
         {/* 1. Standard Vertical Signal: RED top, AMBER mid, GREEN bottom */}
         <rect x="14" y="14" width="96" height="147" rx="8" fill="#1E293B" stroke="#334155" strokeWidth="1" />
         <rect x="26" y="28" width="26" height="84" rx="6" fill="#020617" stroke="#475569" strokeWidth="1.2" />
-        <circle cx="39" cy="44" r="8" fill="#EF4444" />
-        <circle cx="39" cy="70" r="8" fill="#F59E0B" />
-        <circle cx="39" cy="96" r="8" fill="#22C55E" />
-        <text x="58" y="47" fill="#FCA5A5" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
-        <text x="58" y="73" fill="#FDE68A" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">CLEAR</text>
-        <text x="58" y="99" fill="#86EFAC" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">GO SAFE</text>
+        <circle cx="39" cy="44" r="8" fill="#EF4444" opacity={lamp === "red" ? 1 : 0.22} />
+        <circle cx="39" cy="70" r="8" fill="#F59E0B" opacity={lamp === "amber" ? 1 : 0.22} />
+        <circle cx="39" cy="96" r="8" fill="#22C55E" opacity={lamp === "green" ? 1 : 0.22} />
+        <text x="58" y="47" fill={lamp === "red" ? "#FCA5A5" : "#64748B"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
+        <text x="58" y="73" fill={lamp === "amber" ? "#FDE68A" : "#64748B"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">CLEAR</text>
+        <text x="58" y="99" fill={lamp === "green" ? "#86EFAC" : "#64748B"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">GO SAFE</text>
         <text x="62" y="135" textAnchor="middle" fill="#CBD5E1" fontSize="9" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
           STANDARD
         </text>
@@ -736,17 +900,25 @@ function LightsDiagram() {
 
         {/* 2. NS Flashing Green */}
         <rect x="122" y="14" width="118" height="147" rx="8" fill="#1E293B" stroke="#22C55E" strokeWidth="1.2" />
-        <circle cx="152" cy="52" r="18" fill="#22C55E" opacity="0.22" />
-        <circle cx="152" cy="52" r="11" fill="#22C55E" stroke="#BBF7D0" strokeWidth="1.8" />
-        {/* Rays */}
-        <g stroke="#4ADE80" strokeWidth="2" strokeLinecap="round">
-          <line x1="152" y1="26" x2="152" y2="32" />
-          <line x1="152" y1="72" x2="152" y2="78" />
-          <line x1="128" y1="52" x2="134" y2="52" />
-          <line x1="170" y1="52" x2="176" y2="52" />
+        <g className="anim-ns-green">
+          <circle cx="152" cy="52" r="18" fill="#22C55E" opacity="0.25" />
+          <circle cx="152" cy="52" r="11" fill="#22C55E" stroke="#BBF7D0" strokeWidth="1.8" />
+          <g stroke="#4ADE80" strokeWidth="2" strokeLinecap="round">
+            <line x1="152" y1="26" x2="152" y2="32" />
+            <line x1="152" y1="72" x2="152" y2="78" />
+            <line x1="128" y1="52" x2="134" y2="52" />
+            <line x1="170" y1="52" x2="176" y2="52" />
+          </g>
         </g>
-        {/* Protected left arrow */}
-        <path d="M214 78 V52 Q214 44 204 44 H192" fill="none" stroke="#4ADE80" strokeWidth="3" markerEnd={`url(#${uid}-green)`} />
+        <path
+          d="M214 78 V52 Q214 44 204 44 H192"
+          fill="none"
+          stroke="#4ADE80"
+          strokeWidth="3"
+          strokeDasharray="6 4"
+          className="anim-dash"
+          markerEnd={`url(#${uid}-green)`}
+        />
         <text x="181" y="102" textAnchor="middle" fill="#4ADE80" fontSize="9.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
           NS FLASHING GREEN
         </text>
@@ -764,9 +936,11 @@ function LightsDiagram() {
         <rect x="252" y="14" width="94" height="147" rx="8" fill="#1E293B" stroke="#334155" strokeWidth="1" />
         <rect x="262" y="34" width="74" height="44" rx="5" fill="#020617" stroke="#475569" strokeWidth="1.4" />
         <line x1="299" y1="38" x2="299" y2="74" stroke="#334155" strokeWidth="1.2" />
-        <path d="M271 45 L289 65 M289 45 L271 65" stroke="#EF4444" strokeWidth="3.6" strokeLinecap="round" />
-        <line x1="318" y1="44" x2="318" y2="59" stroke="#22C55E" strokeWidth="3.6" strokeLinecap="round" />
-        <polygon points="318,67 310,56 326,56" fill="#22C55E" />
+        <path d="M271 45 L289 65 M289 45 L271 65" stroke="#EF4444" strokeWidth="3.6" strokeLinecap="round" className="anim-pulse" />
+        <g className="anim-chevron-down">
+          <line x1="318" y1="44" x2="318" y2="59" stroke="#22C55E" strokeWidth="3.6" strokeLinecap="round" />
+          <polygon points="318,67 310,56 326,56" fill="#22C55E" />
+        </g>
         <text x="299" y="102" textAnchor="middle" fill="#F8FAFC" fontSize="9" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
           BRIDGE LANES
         </text>
@@ -784,15 +958,22 @@ function LightsDiagram() {
   );
 }
 
-// ==================== 6. HAND SIGNALS (LEFT ARM OUT WINDOW FIRST!) ====================
+// ==================== 6. ANIMATED HAND SIGNALS ====================
 export function HandsDiagram() {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active, 2000, () => {
+    setActiveIdx((i) => (i + 1) % 3);
+  });
+
   const signals = [
     {
       title: "LEFT TURN",
       sub: "Arm straight out",
+      color: "#38BDF8",
       arm: (
         <>
-          {/* Left arm extends straight left out window */}
           <line x1="56" y1="48" x2="18" y2="48" stroke="#38BDF8" strokeWidth="6" strokeLinecap="round" />
           <circle cx="17" cy="48" r="3.6" fill="#7DD3FC" />
         </>
@@ -801,9 +982,9 @@ export function HandsDiagram() {
     {
       title: "RIGHT TURN",
       sub: "Bent 90° UP at elbow",
+      color: "#4ADE80",
       arm: (
         <>
-          {/* Arm horizontal out window then 90 degrees UP */}
           <path d="M56 48 H31 V20" fill="none" stroke="#4ADE80" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
           <circle cx="31" cy="19" r="3.6" fill="#86EFAC" />
         </>
@@ -812,9 +993,9 @@ export function HandsDiagram() {
     {
       title: "STOP / SLOW",
       sub: "Bent 90° DOWN at elbow",
+      color: "#F87171",
       arm: (
         <>
-          {/* Arm horizontal out window then 90 degrees DOWN */}
           <path d="M56 48 H31 V76" fill="none" stroke="#F87171" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
           <circle cx="31" cy="77" r="3.6" fill="#FCA5A5" />
         </>
@@ -824,38 +1005,59 @@ export function HandsDiagram() {
 
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Canadian Left-Arm Hand Signals (Driver’s Window)"
+      interactive
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="hand signals animation" />}
       footer="Always extend your LEFT arm horizontally out the driver’s window first — straight for Left, 90° up for Right, 90° down for Stop."
     >
       <div className="grid grid-cols-3 gap-2">
-        {signals.map((s) => (
-          <div key={s.title} className="rounded-lg bg-slate-900/90 border border-slate-700/70 p-2 text-center">
-            <svg viewBox="0 0 110 92" className="w-full h-auto rounded bg-asphalt mb-1.5" aria-hidden="true">
-              {/* Rear/side view of driver's left car cabin & door */}
-              <rect x="56" y="42" width="44" height="36" rx="4" fill="#334155" stroke="#64748B" strokeWidth="1.4" />
-              <path d="M58 42 L65 24 H96 L100 42 Z" fill="#1E293B" stroke="#64748B" strokeWidth="1.4" />
-              {/* Driver head silhouette */}
-              <circle cx="71" cy="36" r="6" fill="#94A3B8" />
-              {/* Open window sill */}
-              <line x1="56" y1="45" x2="62" y2="45" stroke="#CBD5E1" strokeWidth="2.5" />
-              {/* Hand signal arm */}
-              {s.arm}
-            </svg>
-            <div className="text-xs font-bold text-white font-display">{s.title}</div>
-            <div className="text-[10px] text-slate-400">{s.sub}</div>
-          </div>
-        ))}
+        {signals.map((s, idx) => {
+          const on = idx === activeIdx;
+          return (
+            <button
+              key={s.title}
+              type="button"
+              onClick={() => {
+                setActiveIdx(idx);
+                pb.setPlaying(false);
+              }}
+              aria-pressed={on}
+              className={`rounded-lg border p-2 text-center transition ${
+                on
+                  ? "bg-slate-800 border-sky-400/80 shadow-sm"
+                  : "bg-slate-900/80 border-slate-700/70 opacity-75 hover:opacity-100"
+              }`}
+            >
+              <svg viewBox="0 0 110 92" className="w-full h-auto rounded bg-asphalt mb-1.5" aria-hidden="true">
+                <rect x="56" y="42" width="44" height="36" rx="4" fill="#334155" stroke="#64748B" strokeWidth="1.4" />
+                <path d="M58 42 L65 24 H96 L100 42 Z" fill="#1E293B" stroke="#64748B" strokeWidth="1.4" />
+                <circle cx="71" cy="36" r="6" fill="#94A3B8" />
+                <line x1="56" y1="45" x2="62" y2="45" stroke="#CBD5E1" strokeWidth="2.5" />
+                <g className={on ? "anim-signal" : undefined}>{s.arm}</g>
+              </svg>
+              <div className="text-xs font-bold text-white font-display">{s.title}</div>
+              <div className="text-[10px] text-slate-400">{s.sub}</div>
+            </button>
+          );
+        })}
       </div>
     </DiagramShell>
   );
 }
 
-// ==================== 7. SCHOOL BUS (UNDIVIDED VS DIVIDED HIGHWAY) ====================
+// ==================== 7. ANIMATED SCHOOL BUS (UNDIVIDED VS DIVIDED) ====================
 function BusDiagram() {
   const uid = useId().replace(/:/g, "");
+  const pb = useDiagramPlayback(true);
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="School Bus Flashing Red Lights · Undivided vs Divided"
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="school bus animation" />}
       footer="Stop BOTH ways on any undivided road. Only traffic across a physical raised median may proceed with caution."
     >
       <svg viewBox="0 0 360 186" className="w-full h-auto block" role="img" aria-label="School bus stopping rules on undivided and divided highways">
@@ -866,17 +1068,21 @@ function BusDiagram() {
           A. UNDIVIDED ROAD — BOTH DIRECTIONS STOP
         </text>
         <line x1="8" y1="52" x2="352" y2="52" stroke="#FACC15" strokeWidth="2.5" strokeDasharray="10 8" />
-        {/* Bus facing right */}
         <CarSprite x={175} y={66} angle={90} scale={0.82} tone="bus" />
-        {/* Flashing red lights & STOP arm */}
-        <circle cx="198" cy="57" r="4" fill="#EF4444" />
-        <circle cx="152" cy="57" r="4" fill="#EF4444" />
+        {/* Alternating flashing red overhead bus lights */}
+        <g className="anim-flash-a">
+          <circle cx="198" cy="57" r="6.5" fill="#EF4444" opacity="0.35" />
+          <circle cx="198" cy="57" r="3.6" fill="#EF4444" />
+        </g>
+        <g className="anim-flash-b">
+          <circle cx="152" cy="57" r="6.5" fill="#EF4444" opacity="0.35" />
+          <circle cx="152" cy="57" r="3.6" fill="#EF4444" />
+        </g>
         <rect x="182" y="48" width="12" height="7" rx="1.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="0.8" />
-        {/* Following car stopped */}
+        {/* Stopped cars */}
         <CarSprite x={92} y={66} angle={90} scale={0.78} tone="ego" />
         <line x1="122" y1="54" x2="122" y2="80" stroke="#EF4444" strokeWidth="2.5" />
         <text x="92" y="83" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
-        {/* Oncoming car stopped */}
         <CarSprite x={268} y={34} angle={-90} scale={0.78} tone="ego" />
         <line x1="238" y1="22" x2="238" y2="48" stroke="#EF4444" strokeWidth="2.5" />
         <text x="268" y="21" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
@@ -886,20 +1092,24 @@ function BusDiagram() {
         <text x="12" y="112" fill="#86EFAC" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           B. DIVIDED HIGHWAY (MEDIAN) — OPPOSITE SIDE MAY PROCEED
         </text>
-        {/* Raised physical median */}
         <rect x="8" y="144" width="344" height="10" rx="3" fill="#15803D" stroke="#CBD5E1" strokeWidth="1.2" />
         <text x="180" y="151.5" textAnchor="middle" fill="#FFFFFF" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           PHYSICAL MEDIAN
         </text>
-        {/* Bus & following car stopped */}
         <CarSprite x={175} y={170} angle={90} scale={0.8} tone="bus" />
-        <circle cx="198" cy="161" r="3.6" fill="#EF4444" />
+        <g className="anim-flash-a">
+          <circle cx="198" cy="161" r="6" fill="#EF4444" opacity="0.35" />
+          <circle cx="198" cy="161" r="3.4" fill="#EF4444" />
+        </g>
         <CarSprite x={92} y={170} angle={90} scale={0.78} tone="ego" />
         <line x1="122" y1="158" x2="122" y2="182" stroke="#EF4444" strokeWidth="2.5" />
-        {/* Opposite side car moving with green arrow */}
-        <CarSprite x={265} y={129} angle={-90} scale={0.78} tone="other" />
-        <line x1="236" y1="129" x2="178" y2="129" stroke="#4ADE80" strokeWidth="2.5" markerEnd={`url(#${uid}-green)`} />
-        <text x="148" y="132" fill="#86EFAC" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+
+        {/* Opposite side car cruising cleanly past */}
+        <line x1="320" y1="129" x2="60" y2="129" stroke="#4ADE80" strokeWidth="2" strokeDasharray="6 5" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+        <MotionPathCar pathD="M332 129 H36" durationMs={3800} active={pb.active} phase={0.2} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.76} tone="other" />
+        </MotionPathCar>
+        <text x="112" y="124" fill="#86EFAC" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           CAUTION OK
         </text>
       </svg>
@@ -907,20 +1117,58 @@ function BusDiagram() {
   );
 }
 
-// ==================== 8. STOPPING DISTANCES ====================
+// ==================== 8. INTERACTIVE STOPPING DISTANCES (DRY / WET / ICE) ====================
 function DistanceDiagram() {
+  const surfaces = ["dry", "wet", "ice"] as const;
+  const [surface, setSurface] = useState<(typeof surfaces)[number]>("dry");
+  const pb = useDiagramPlayback(false);
+
+  useStepAutoPlay(pb.active, 2400, () => {
+    setSurface((s) => surfaces[(surfaces.indexOf(s) + 1) % surfaces.length]);
+  });
+
+  const mult = surface === "dry" ? 1 : surface === "wet" ? 1.8 : 3.2;
   const rows = [
-    { speed: "50 km/h", react: 35, brake: 28, total: 63 },
-    { speed: "80 km/h", react: 56, brake: 84, total: 140 },
-    { speed: "100 km/h", react: 69, brake: 136, total: 205 },
-    { speed: "110 km/h", react: 76, brake: 170, total: 246 },
+    { speed: "50 km/h", react: 35, brake: Math.round(28 * mult) },
+    { speed: "80 km/h", react: 56, brake: Math.round(84 * mult) },
+    { speed: "100 km/h", react: 69, brake: Math.round(136 * mult) },
+    { speed: "110 km/h", react: 76, brake: Math.round(170 * mult) },
   ];
-  const max = 250;
+  const max = Math.max(250, ...rows.map((r) => r.react + r.brake));
 
   return (
     <DiagramShell
-      label="Total Stopping Distance · Dry Ideal Pavement"
-      footer="Wet roads multiply braking distance 2×; packed snow or black ice multiplies it up to 4–10×."
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="Total Stopping Distance · Reaction + Braking"
+      interactive
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="stopping distance comparison" />}
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ["dry", "Dry Pavement (1×)"],
+              ["wet", "Rain / Wet (~1.8×)"],
+              ["ice", "Snow / Black Ice (3×+)"],
+            ] as const
+          ).map(([id, text]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setSurface(id);
+                pb.setPlaying(false);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                surface === id ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      }
+      footer="Official 2026 NS dry baselines: 63 m / 140 m / 205 m / 246 m. Wet or icy roads dramatically multiply braking distance."
     >
       <div className="space-y-3 py-1">
         <div className="flex items-center gap-4 text-[11px] font-mono">
@@ -932,6 +1180,7 @@ function DistanceDiagram() {
           </span>
         </div>
         {rows.map((r) => {
+          const total = r.react + r.brake;
           const rPct = (r.react / max) * 100;
           const bPct = (r.brake / max) * 100;
           return (
@@ -939,12 +1188,12 @@ function DistanceDiagram() {
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="font-semibold text-white">{r.speed}</span>
                 <span className="text-slate-300">
-                  {r.react}m + {r.brake}m = <strong className="text-amber-300">{r.total} m</strong>
+                  {r.react}m + {r.brake}m = <strong className="text-amber-300">{total} m</strong>
                 </span>
               </div>
               <div className="h-4 w-full rounded bg-slate-900 overflow-hidden flex border border-slate-700/70">
-                <div style={{ width: `${rPct}%` }} className="bg-sky-500 h-full" />
-                <div style={{ width: `${bPct}%` }} className="bg-rose-500 h-full" />
+                <div style={{ width: `${rPct}%` }} className="bg-sky-500 h-full bar-smooth" />
+                <div style={{ width: `${bPct}%` }} className="bg-rose-500 h-full bar-smooth" />
               </div>
             </div>
           );
@@ -954,87 +1203,138 @@ function DistanceDiagram() {
   );
 }
 
-// ==================== 9. 2-SECOND FOLLOWING RULE ====================
+// ==================== 9. ANIMATED 2-SECOND FOLLOWING RULE ====================
 function SecondsDiagram() {
   const uid = useId().replace(/:/g, "");
+  const pb = useDiagramPlayback(true);
+  const [secLabel, setSecLabel] = useState("2.0s");
+
+  useEffect(() => {
+    if (!pb.active) return;
+    const vals = ["0.5s", "1.0s", "1.5s", "2.0s OK"];
+    let i = 0;
+    const id = window.setInterval(() => {
+      i = (i + 1) % vals.length;
+      setSecLabel(vals[i]);
+    }, 650);
+    return () => window.clearInterval(id);
+  }, [pb.active]);
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Safe Following Distance · The 2-Second Rule"
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="2-second rule animation" />}
       footer="Start counting when the lead car’s rear bumper passes a sign. Dry = 2 seconds; Rain/Winter = 4–6+ seconds."
     >
       <svg viewBox="0 0 360 120" className="w-full h-auto block" role="img" aria-label="2-second following distance rule">
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="120" rx="8" fill="#1E293B" />
-        {/* Road edge & dashed lane */}
         <line x1="0" y1="24" x2="360" y2="24" stroke="#F8FAFC" strokeWidth="2" />
-        <line x1="0" y1="96" x2="360" y2="96" stroke="#FACC15" strokeWidth="2" strokeDasharray="10 8" />
+        <line x1="0" y1="96" x2="360" y2="96" stroke="#FACC15" strokeWidth="2" strokeDasharray="10 8" className="anim-dash-rev" />
 
-        {/* Fixed roadside landmark / sign at x=240 */}
+        {/* Fixed roadside landmark / sign */}
         <line x1="246" y1="10" x2="246" y2="96" stroke="#FACC15" strokeWidth="1.6" strokeDasharray="4 4" />
         <rect x="234" y="4" width="24" height="14" rx="2" fill="#15803D" stroke="#FFFFFF" strokeWidth="1" />
         <text x="246" y="13.5" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          0s
+          SIGN
         </text>
 
-        {/* Lead car just past sign */}
-        <CarSprite x={282} y={60} angle={90} scale={0.95} tone="other" />
-        {/* Ego car behind */}
-        <CarSprite x={86} y={60} angle={90} scale={0.95} tone="ego" />
+        {/* Moving Lead car & Ego car maintaining safe spacing */}
+        <MotionPathCar pathD="M40 60 H340" durationMs={4200} active={pb.active} phase={0.72} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.92} tone="other" />
+        </MotionPathCar>
+        <MotionPathCar pathD="M40 60 H340" durationMs={4200} active={pb.active} phase={0.18} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.92} tone="ego" />
+        </MotionPathCar>
 
-        {/* Gap arrow */}
-        <line x1="114" y1="60" x2="240" y2="60" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="5 3" markerEnd={`url(#${uid}-blue)`} />
-        <rect x="132" y="34" width="90" height="20" rx="5" fill="#0F172A" stroke="#38BDF8" strokeWidth="1" />
-        <text x="177" y="47.5" textAnchor="middle" fill="#38BDF8" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          2.0s DRY · 4s+ WET
+        {/* Gap indicator */}
+        <line x1="112" y1="82" x2="240" y2="82" stroke="#38BDF8" strokeWidth="2.2" strokeDasharray="5 3" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+        <rect x="116" y="29" width="118" height="19" rx="5" fill="#0F172A" stroke="#38BDF8" strokeWidth="1" />
+        <text x="175" y="41.5" textAnchor="middle" fill="#38BDF8" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          COUNT: {secLabel} · 4s WET
         </text>
       </svg>
     </DiagramShell>
   );
 }
 
-// ==================== 10. 100-SERIES HIGHWAY MERGE & EXIT ====================
+// ==================== 10. ANIMATED 100-SERIES HIGHWAY MERGE ====================
 function MergeDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const mergePath = "M20 132 L100 108 Q165 98 228 69 H340";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="100-Series Highway · Acceleration Merge & Exit Ramp"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="highway merge animation"
+        />
+      }
       footer="Match 100–110 km/h ON the acceleration ramp, never cross the painted gore zone, and brake only on the off-ramp."
     >
       <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label="Highway merge and exit diagram">
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="156" rx="8" fill="#14532D" opacity="0.45" />
+
         {/* Main highway */}
         <rect x="0" y="18" width="360" height="68" fill="#1E293B" />
         <line x1="0" y1="18" x2="360" y2="18" stroke="#FACC15" strokeWidth="2.4" />
-        <line x1="0" y1="52" x2="360" y2="52" stroke="#F8FAFC" strokeWidth="2" strokeDasharray="12 10" />
+        <line x1="0" y1="52" x2="360" y2="52" stroke="#F8FAFC" strokeWidth="2" strokeDasharray="12 10" className="anim-dash-rev" />
         <line x1="0" y1="86" x2="108" y2="86" stroke="#F8FAFC" strokeWidth="2.2" />
         <line x1="258" y1="86" x2="360" y2="86" stroke="#F8FAFC" strokeWidth="2.2" />
 
-        {/* On-ramp / acceleration lane (left -> center) */}
+        {/* On-ramp / acceleration lane */}
         <path d="M0 144 L96 116 H220 L258 86 H108 Z" fill="#1E293B" />
         <line x1="108" y1="86" x2="225" y2="86" stroke="#F8FAFC" strokeWidth="2.2" strokeDasharray="6 6" />
-        {/* Painted gore triangle */}
         <polygon points="88,86 108,86 88,108" fill="#F8FAFC" opacity="0.8" />
         <text x="58" y="102" fill="#FDE68A" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">GORE</text>
 
-        {/* Highway traffic */}
-        <CarSprite x={70} y={35} angle={90} scale={0.78} tone="other" />
-        <CarSprite x={295} y={69} angle={90} scale={0.78} tone="other" />
-        <CarSprite x={112} y={69} angle={90} scale={0.78} tone="other" />
+        {/* Merge dashed guide */}
+        <path d={mergePath} fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
 
-        {/* Merging ego car ON the ramp matching speed */}
-        <CarSprite x={156} y={100} angle={76} scale={0.8} tone="ego" signal="left" />
-        {/* Shoulder-check cone */}
-        <path d="M150 96 L124 72 L138 64 Z" fill="#FACC15" opacity="0.28" />
-        {/* Merge path */}
-        <path d="M174 96 Q204 86 232 70" fill="none" stroke="#38BDF8" strokeWidth="2.6" markerEnd={`url(#${uid}-blue)`} />
+        {/* Highway traffic cruising smoothly */}
+        <MotionPathCar pathD="M-20 35 H380" durationMs={3200} active={pb.active} phase={0.22} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.76} tone="other" />
+        </MotionPathCar>
+        <MotionPathCar pathD="M-20 69 H380" durationMs={3900} active={pb.active} phase={0.78} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.76} tone="other" />
+        </MotionPathCar>
+        <MotionPathCar pathD="M-20 69 H380" durationMs={3900} active={pb.active} phase={0.18} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.76} tone="other" />
+        </MotionPathCar>
 
-        {/* Labels */}
+        {/* Merging Ego car matching speed & gliding smoothly into the gap */}
+        <MotionPathCar
+          pathD={mergePath}
+          durationMs={4000}
+          active={pb.active}
+          phase={0.05}
+          holdStart={0.05}
+          holdEnd={0.12}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.8} tone="ego" signal="left" />
+        </MotionPathCar>
+
         <text x="180" y="37" textAnchor="middle" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
           100–110 km/h THROUGH TRAFFIC
         </text>
-        <text x="155" y="138" textAnchor="middle" fill="#38BDF8" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          ACCELERATE TO MATCH SPEED → SHOULDER CHECK → MERGE
+        <text x="180" y="146" textAnchor="middle" fill="#38BDF8" fontSize="8.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          ACCELERATE ON RAMP → SHOULDER CHECK → MERGE SMOOTHLY
         </text>
       </svg>
     </DiagramShell>
@@ -1049,7 +1349,6 @@ function ParkTypesDiagram() {
       footer="Every park ends straight, centred, within 30 cm of the curb/lines, parking brake set, then shifted to Park."
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {/* Parallel */}
         <div className="rounded-lg bg-slate-900/90 border border-slate-700/70 p-2 text-center">
           <svg viewBox="0 0 90 80" className="w-full h-auto rounded bg-asphalt mb-1" aria-hidden="true">
             <rect x="70" y="0" width="20" height="80" fill="#475569" />
@@ -1059,7 +1358,6 @@ function ParkTypesDiagram() {
           </svg>
           <div className="text-[11px] font-semibold text-white">Parallel</div>
         </div>
-        {/* Angle */}
         <div className="rounded-lg bg-slate-900/90 border border-slate-700/70 p-2 text-center">
           <svg viewBox="0 0 90 80" className="w-full h-auto rounded bg-asphalt mb-1" aria-hidden="true">
             <line x1="20" y1="68" x2="54" y2="12" stroke="#F8FAFC" strokeWidth="1.8" />
@@ -1068,7 +1366,6 @@ function ParkTypesDiagram() {
           </svg>
           <div className="text-[11px] font-semibold text-white">Angle</div>
         </div>
-        {/* 90-deg Stall */}
         <div className="rounded-lg bg-slate-900/90 border border-slate-700/70 p-2 text-center">
           <svg viewBox="0 0 90 80" className="w-full h-auto rounded bg-asphalt mb-1" aria-hidden="true">
             <line x1="25" y1="14" x2="25" y2="68" stroke="#F8FAFC" strokeWidth="1.8" />
@@ -1078,7 +1375,6 @@ function ParkTypesDiagram() {
           </svg>
           <div className="text-[11px] font-semibold text-white">90° Stall</div>
         </div>
-        {/* Hill */}
         <div className="rounded-lg bg-slate-900/90 border border-slate-700/70 p-2 text-center">
           <svg viewBox="0 0 90 80" className="w-full h-auto rounded bg-asphalt mb-1" aria-hidden="true">
             <rect x="70" y="0" width="20" height="80" fill="#475569" />
@@ -1092,36 +1388,61 @@ function ParkTypesDiagram() {
   );
 }
 
-// ==================== 12. ANGLE PARKING ====================
+// ==================== 12. ANIMATED ANGLE PARKING ====================
 function AngleDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const anglePath = "M36 34 H110 Q144 34 156 68 L175 109";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Angle Parking · 1.5 m Approach & Clean Turn-In"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="angle parking animation"
+        />
+      }
       footer="Approach 1.5 m out, turn right as your front aligns with the stall, and reverse straight back until your front clears adjacent cars."
     >
       <svg viewBox="0 0 360 150" className="w-full h-auto block" role="img" aria-label="Angle parking sequence">
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="150" rx="8" fill="#1E293B" />
-        {/* Curb at bottom */}
         <rect x="0" y="136" width="360" height="14" fill="#475569" />
         <line x1="0" y1="136" x2="360" y2="136" stroke="#CBD5E1" strokeWidth="2.5" />
 
-        {/* Diagonal stall lines */}
         {[60, 125, 190, 255, 320].map((x) => (
           <line key={x} x1={x} y1="78" x2={x + 34} y2="136" stroke="#F8FAFC" strokeWidth="2" />
         ))}
 
-        {/* Parked neighbours */}
         <CarSprite x={108} y={108} angle={150} scale={0.78} tone="parked" />
         <CarSprite x={238} y={108} angle={150} scale={0.78} tone="parked" />
 
-        {/* Approach car -> turn-in path -> parked car */}
-        <CarSprite x={84} y={34} angle={90} scale={0.78} tone="ego" signal="right" />
-        <path d="M106 34 Q146 36 168 92" fill="none" stroke="#38BDF8" strokeWidth="2.6" markerEnd={`url(#${uid}-blue)`} />
-        <CarSprite x={173} y={108} angle={150} scale={0.78} tone="ego" />
+        {/* Flowing turn-in guide */}
+        <path d={anglePath} fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
 
-        {/* 1.5 m label */}
+        {/* Animated ego car turning smoothly into stall */}
+        <MotionPathCar
+          pathD={anglePath}
+          durationMs={3400}
+          active={pb.active}
+          phase={0.05}
+          holdStart={0.1}
+          holdEnd={0.22}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.78} tone="ego" signal="right" />
+        </MotionPathCar>
+
         <line x1="84" y1="48" x2="84" y2="76" stroke="#FACC15" strokeWidth="1.6" strokeDasharray="3 2" />
         <text x="58" y="65" fill="#FACC15" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">1.5 m</text>
         <text x="275" y="42" fill="#CBD5E1" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
@@ -1135,42 +1456,80 @@ function AngleDiagram() {
   );
 }
 
-// ==================== 13. 90-DEGREE STALL (NOSE-IN & BACK-IN) ====================
+// ==================== 13. ANIMATED 90-DEGREE STALL (NOSE-IN & BACK-IN) ====================
 function StallDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const nosePath = "M28 116 Q96 116 97 46";
+  const backPath = "M322 114 Q260 114 259 46";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="90-Degree Stalls · Nose-In vs Back-In"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="90-degree stall animation"
+        />
+      }
       footer="Centre evenly between lines, stop before the back line, and follow the examiner’s exact instruction (‘pull in’ vs ‘back in’)."
     >
       <svg viewBox="0 0 360 158" className="w-full h-auto block" role="img" aria-label="90 degree stall parking nose-in and back-in">
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="158" rx="8" fill="#1E293B" />
 
-        {/* Stall lines (equal width) */}
         <line x1="16" y1="14" x2="344" y2="14" stroke="#F8FAFC" strokeWidth="2.2" />
         {[16, 70, 124, 178, 232, 286, 340].map((x) => (
           <line key={x} x1={x} y1="14" x2={x} y2="74" stroke="#F8FAFC" strokeWidth="2" />
         ))}
 
-        {/* Neighbour parked cars */}
         <CarSprite x={43} y={46} angle={0} scale={0.78} tone="parked" />
         <CarSprite x={151} y={46} angle={0} scale={0.78} tone="parked" />
         <CarSprite x={205} y={46} angle={0} scale={0.78} tone="parked" />
         <CarSprite x={313} y={46} angle={0} scale={0.78} tone="parked" />
 
-        {/* Left: Nose-in trajectory */}
-        <path d="M36 118 Q96 118 97 64" fill="none" stroke="#38BDF8" strokeWidth="2.6" markerEnd={`url(#${uid}-blue)`} />
-        <CarSprite x={97} y={46} angle={0} scale={0.78} tone="ego" />
-        <text x="97" y="142" textAnchor="middle" fill="#38BDF8" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+        {/* Left: Animated Nose-In */}
+        <path d={nosePath} fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+        <MotionPathCar
+          pathD={nosePath}
+          durationMs={3400}
+          active={pb.active}
+          phase={0.06}
+          holdStart={0.1}
+          holdEnd={0.22}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.76} tone="ego" signal="left" />
+        </MotionPathCar>
+        <text x="97" y="144" textAnchor="middle" fill="#38BDF8" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           NOSE-IN (Mirror → Line)
         </text>
 
-        {/* Right: Back-in trajectory */}
-        <path d="M214 114 H322" fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeDasharray="4 4" />
-        <path d="M318 114 Q260 114 259 64" fill="none" stroke="#4ADE80" strokeWidth="2.6" strokeDasharray="5 3" markerEnd={`url(#${uid}-green)`} />
-        <CarSprite x={259} y={46} angle={180} scale={0.78} tone="ego" />
-        <text x="262" y="142" textAnchor="middle" fill="#4ADE80" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+        {/* Right: Animated Back-In (reversing smoothly!) */}
+        <path d="M214 114 H322" fill="none" stroke="#94A3B8" strokeWidth="1.4" strokeDasharray="4 4" />
+        <path d={backPath} fill="none" stroke="#4ADE80" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+        <MotionPathCar
+          pathD={backPath}
+          durationMs={3400}
+          active={pb.active}
+          phase={0.06}
+          holdStart={0.1}
+          holdEnd={0.22}
+          reverse
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.76} tone="ego" signal="right" />
+        </MotionPathCar>
+        <text x="262" y="144" textAnchor="middle" fill="#4ADE80" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           BACK-IN (Pass → Reverse Arc)
         </text>
       </svg>
@@ -1188,37 +1547,31 @@ function ParkBanDiagram() {
       <svg viewBox="0 0 360 176" className="w-full h-auto block" role="img" aria-label="Nova Scotia statutory no-stopping distances">
         <rect x="0" y="0" width="360" height="176" rx="8" fill="#1E293B" />
 
-        {/* Top street with intersection & crosswalk */}
         <rect x="0" y="26" width="360" height="62" fill="#0F172A" />
         <rect x="36" y="0" width="52" height="106" fill="#0F172A" />
-        {/* Crosswalk */}
         <g stroke="#E2E8F0" strokeWidth="2.4" strokeDasharray="4 3">
           <line x1="94" y1="30" x2="94" y2="84" />
           <line x1="102" y1="30" x2="102" y2="84" />
         </g>
 
-        {/* Red no-stop zone bands along bottom curb of top street */}
-        <rect x="88" y="76" width="84" height="12" fill="#DC2626" opacity="0.85" />
+        <rect x="88" y="76" width="84" height="12" fill="#DC2626" opacity="0.88" />
         <text x="130" y="85" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           5m / 7.5m / 10m
         </text>
 
-        {/* Legal green parking zone */}
-        <rect x="174" y="76" width="86" height="12" fill="#15803D" opacity="0.85" />
+        <rect x="174" y="76" width="86" height="12" fill="#15803D" opacity="0.88" />
         <text x="217" y="85" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           LEGAL ≤ 30 cm
         </text>
         <CarSprite x={217} y={66} angle={90} scale={0.72} tone="ego" />
 
-        {/* Railway tracks on right */}
         <line x1="334" y1="14" x2="334" y2="96" stroke="#CBD5E1" strokeWidth="2" />
         <line x1="342" y1="14" x2="342" y2="96" stroke="#CBD5E1" strokeWidth="2" />
-        <rect x="264" y="76" width="68" height="12" fill="#DC2626" opacity="0.85" />
+        <rect x="264" y="76" width="68" height="12" fill="#DC2626" opacity="0.88" />
         <text x="298" y="85" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           15 m RAIL
         </text>
 
-        {/* Distance pill badges below */}
         <g transform="translate(10 108)">
           {[
             { d: "5 m", l: "Hydrant / Crosswalk", x: 0 },
@@ -1242,7 +1595,7 @@ function ParkBanDiagram() {
   );
 }
 
-// ==================== 15. PARKING SIGN COMPARISON (REAL SVG SIGNS!) ====================
+// ==================== 15. PARKING SIGN COMPARISON ====================
 function ParkCompareDiagram() {
   const cols = [
     {
@@ -1291,13 +1644,13 @@ function ParkCompareDiagram() {
 // ==================== 16. NOVA SCOTIA SPEED PLATES ====================
 function SpeedDiagram() {
   const plates = [
-    { val: "30", label: "School Zone", sub: "Kids within 30 m", bg: "bg-white text-ink border-ink", badge: "bg-[#C7EA1F] text-ink" },
-    { val: "40", label: "Halifax Local", sub: "Posted calm streets", bg: "bg-white text-ink border-ink", badge: "bg-slate-200 text-ink" },
-    { val: "50", label: "Urban Default", sub: "Unposted / School >50", bg: "bg-white text-ink border-ink", badge: "bg-sky-100 text-sky-900" },
-    { val: "60", label: "Move Over", sub: "Flashing emergency", bg: "bg-white text-ink border-ink", badge: "bg-rose-100 text-rose-900" },
-    { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-ink border-ink", badge: "bg-slate-200 text-ink" },
-    { val: "100", label: "100-Series", sub: "100–110 km/h posted", bg: "bg-white text-ink border-ink", badge: "bg-emerald-100 text-emerald-900" },
-    { val: "60", label: "Work Zone", sub: "Orange · fines 2×", bg: "bg-[#F97316] text-ink border-ink", badge: "bg-orange-200 text-orange-950" },
+    { val: "30", label: "School Zone", sub: "Kids within 30 m", bg: "bg-white text-ink border-ink" },
+    { val: "40", label: "Halifax Local", sub: "Posted calm streets", bg: "bg-white text-ink border-ink" },
+    { val: "50", label: "Urban Default", sub: "Unposted / School >50", bg: "bg-white text-ink border-ink" },
+    { val: "60", label: "Move Over", sub: "Flashing emergency", bg: "bg-white text-ink border-ink" },
+    { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-ink border-ink" },
+    { val: "100", label: "100-Series", sub: "100–110 km/h posted", bg: "bg-white text-ink border-ink" },
+    { val: "60", label: "Work Zone", sub: "Orange · fines 2×", bg: "bg-[#F97316] text-ink border-ink" },
   ];
 
   return (
@@ -1323,82 +1676,156 @@ function SpeedDiagram() {
   );
 }
 
-// ==================== 17. NEW: BLIND SPOTS & MSPSL ====================
+// ==================== 17. ANIMATED INTERACTIVE BLIND SPOTS & MSPSL ====================
 function BlindSpotDiagram() {
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active, 2100, () => {
+    setStep((s) => (s === 4 ? 1 : ((s + 1) as 1 | 2 | 3 | 4)));
+  });
+
+  const egoX = step === 4 ? 102 : 180;
+  const egoAngle = step === 4 ? -6 : 0;
+  const hiddenY = step === 4 ? 22 : 96;
+
+  const captions: Record<1 | 2 | 3 | 4, string> = {
+    1: "Step 1 — Mirror: Scan rear-view and left side mirror (green cones) to assess closing traffic.",
+    2: "Step 2 — Signal: Activate your left turn signal early so nearby drivers know your intent.",
+    3: "Step 3 — Shoulder Check: Physically turn your chin toward your left shoulder to spot the car hiding in the red blind spot!",
+    4: "Step 4 — Move: Once the blind-spot car clears safely ahead, steer smoothly into the left lane.",
+  };
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Mirror Fields vs Blind Spots · MSPSL Sequence"
-      footer="Mirrors cover green zones only. Turn your chin toward your shoulder to clear the red blind-spot wedges."
+      interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setStep(1);
+            pb.setPlaying(true);
+          }}
+          label="blind spot MSPSL animation"
+        />
+      }
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              [1, "1. Mirror"],
+              [2, "2. Signal"],
+              [3, "3. Shoulder"],
+              [4, "4. Move"],
+            ] as const
+          ).map(([n, label]) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => {
+                setStep(n);
+                pb.setPlaying(false);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
+                step === n ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+      footer={captions[step]}
     >
-      <svg viewBox="0 0 360 182" className="w-full h-auto block" role="img" aria-label="Car mirror coverage versus red blind spot wedges">
-        <rect x="0" y="0" width="360" height="142" rx="8" fill="#1E293B" />
-        {/* Lane lines */}
-        <line x1="126" y1="6" x2="126" y2="136" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="8 8" opacity="0.5" />
-        <line x1="234" y1="6" x2="234" y2="136" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="8 8" opacity="0.5" />
+      <svg viewBox="0 0 360 150" className="w-full h-auto block" role="img" aria-label="Car mirror coverage versus red blind spot wedges">
+        <rect x="0" y="0" width="360" height="150" rx="8" fill="#1E293B" />
+        <line x1="126" y1="6" x2="126" y2="144" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="8 8" opacity="0.55" className="anim-dash-rev" />
+        <line x1="234" y1="6" x2="234" y2="144" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="8 8" opacity="0.55" className="anim-dash-rev" />
 
-        {/* Green mirror vision cones */}
-        <polygon points="180,82 146,140 214,140" fill="#22C55E" opacity="0.22" />
-        <polygon points="164,56 76,138 134,138" fill="#22C55E" opacity="0.18" />
-        <polygon points="196,56 226,138 284,138" fill="#22C55E" opacity="0.18" />
+        {/* Green mirror vision cones (brightened on Step 1) */}
+        <g opacity={step === 1 ? 1 : 0.45}>
+          <polygon points="180,82 146,146 214,146" fill="#22C55E" opacity={step === 1 ? "0.34" : "0.2"} />
+          <polygon points="164,56 76,144 134,144" fill="#22C55E" opacity={step === 1 ? "0.3" : "0.16"} />
+          <polygon points="196,56 226,144 284,144" fill="#22C55E" opacity={step === 1 ? "0.3" : "0.16"} />
+        </g>
 
-        {/* Red blind-spot wedges (left & right beside rear doors) */}
-        <polygon points="164,62 66,76 82,126 156,92" fill="#EF4444" opacity="0.34" stroke="#F87171" strokeWidth="1.2" strokeDasharray="4 3" />
-        <polygon points="196,62 294,76 278,126 204,92" fill="#EF4444" opacity="0.34" stroke="#F87171" strokeWidth="1.2" strokeDasharray="4 3" />
+        {/* Red blind-spot wedges (pulsing on Step 3) */}
+        <polygon
+          points="164,62 66,76 82,128 156,92"
+          fill="#EF4444"
+          opacity={step === 3 ? "0.52" : "0.28"}
+          stroke="#F87171"
+          strokeWidth={step === 3 ? "2" : "1.2"}
+          strokeDasharray="4 3"
+          className={step === 3 ? "anim-pulse" : undefined}
+        />
+        <polygon
+          points="196,62 294,76 278,128 204,92"
+          fill="#EF4444"
+          opacity="0.24"
+          stroke="#F87171"
+          strokeWidth="1.2"
+          strokeDasharray="4 3"
+        />
 
-        {/* Hidden car in left blind spot */}
-        <CarSprite x={102} y={96} angle={0} scale={0.72} tone="other" />
+        {/* Hidden car in left blind spot -> clears ahead on Step 4 */}
+        <CarSprite x={102} y={hiddenY} angle={0} scale={0.72} tone="other" smooth />
+
         <text x="102" y="64" textAnchor="middle" fill="#FCA5A5" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          BLIND SPOT
+          {step === 3 ? "⚠ CHECK BLIND SPOT" : "BLIND SPOT"}
         </text>
         <text x="258" y="64" textAnchor="middle" fill="#FCA5A5" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           BLIND SPOT
         </text>
-        <text x="180" y="132" textAnchor="middle" fill="#86EFAC" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+        <text x="180" y="138" textAnchor="middle" fill="#86EFAC" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           REAR MIRROR
         </text>
 
-        {/* Ego car */}
-        <CarSprite x={180} y={62} angle={0} scale={1.08} tone="ego" />
-
-        {/* MSPSL 4-step bar */}
-        <g transform="translate(0 150)">
-          {[
-            { n: "1. MIRROR", x: 0, w: 84 },
-            { n: "2. SIGNAL", x: 90, w: 84 },
-            { n: "3. SHOULDER", x: 180, w: 92 },
-            { n: "4. MOVE", x: 278, w: 82 },
-          ].map((s) => (
-            <g key={s.n} transform={`translate(${s.x} 0)`}>
-              <rect x="0" y="0" width={s.w} height="26" rx="6" fill="#0F172A" stroke="#38BDF8" strokeWidth="1" />
-              <text x={s.w / 2} y="16.5" textAnchor="middle" fill="#E0F2FE" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                {s.n}
-              </text>
-            </g>
-          ))}
-        </g>
+        {/* Ego car moving smoothly on Step 4 */}
+        <CarSprite
+          x={egoX}
+          y={66}
+          angle={egoAngle}
+          scale={1.06}
+          tone="ego"
+          signal={step >= 2 ? "left" : undefined}
+          smooth
+        />
       </svg>
     </DiagramShell>
   );
 }
 
-// ==================== 18. NEW: 4-PANEL RIGHT-OF-WAY ATLAS ====================
+// ==================== 18. ANIMATED 4-PANEL RIGHT-OF-WAY ATLAS ====================
 function RightOfWayDiagram() {
   const uid = useId().replace(/:/g, "");
+  const pb = useDiagramPlayback(true);
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Right-of-Way Matrix · Four Key Scenarios"
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="right of way animation" />}
       footer="Never wave another driver into a multi-lane crossing — predictable rules prevent collisions."
     >
       <svg viewBox="0 0 360 220" className="w-full h-auto block" role="img" aria-label="Four right-of-way intersection rules">
         <ArrowMarkers idPrefix={uid} />
+
         {/* Panel 1: Uncontrolled -> Yield to Right */}
         <g transform="translate(0 0)">
           <rect x="0" y="0" width="175" height="106" rx="7" fill="#0F172A" stroke="#334155" strokeWidth="1" />
           <rect x="64" y="6" width="46" height="94" fill="#1E293B" />
           <rect x="6" y="34" width="163" height="38" fill="#1E293B" />
           <CarSprite x={98} y={84} angle={0} scale={0.62} tone="ego" />
-          <CarSprite x={144} y={44} angle={-90} scale={0.62} tone="other" />
-          <line x1="126" y1="44" x2="72" y2="44" stroke="#4ADE80" strokeWidth="2.2" markerEnd={`url(#${uid}-green)`} />
+          <line x1="146" y1="44" x2="40" y2="44" stroke="#4ADE80" strokeWidth="2" strokeDasharray="5 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+          <MotionPathCar pathD="M152 44 H28" durationMs={2800} active={pb.active} phase={0.1} holdStart={0.12} holdEnd={0.16}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
           <text x="10" y="18" fill="#F8FAFC" fontSize="8.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">1. UNCONTROLLED</text>
           <text x="10" y="30" fill="#FACC15" fontSize="7.5" fontFamily="JetBrains Mono, monospace">Yield to RIGHT</text>
         </g>
@@ -1409,8 +1836,10 @@ function RightOfWayDiagram() {
           <rect x="6" y="28" width="163" height="38" fill="#1E293B" />
           <rect x="64" y="60" width="46" height="40" fill="#1E293B" />
           <CarSprite x={98} y={84} angle={0} scale={0.62} tone="ego" />
-          <CarSprite x={38} y={55} angle={90} scale={0.62} tone="other" />
-          <line x1="56" y1="55" x2="146" y2="55" stroke="#4ADE80" strokeWidth="2.2" markerEnd={`url(#${uid}-green)`} />
+          <line x1="28" y1="55" x2="152" y2="55" stroke="#4ADE80" strokeWidth="2" strokeDasharray="5 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+          <MotionPathCar pathD="M24 55 H156" durationMs={2800} active={pb.active} phase={0.35} holdStart={0.08} holdEnd={0.14}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
           <text x="10" y="18" fill="#F8FAFC" fontSize="8.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">2. T-INTERSECTION</text>
           <text x="108" y="18" fill="#4ADE80" fontSize="7.5" fontFamily="JetBrains Mono, monospace">Through goes 1st</text>
         </g>
@@ -1420,11 +1849,11 @@ function RightOfWayDiagram() {
           <rect x="0" y="0" width="175" height="106" rx="7" fill="#0F172A" stroke="#334155" strokeWidth="1" />
           <rect x="64" y="6" width="46" height="94" fill="#1E293B" />
           <rect x="6" y="34" width="163" height="38" fill="#1E293B" />
-          {/* Waiting left-turn car with STRAIGHT front wheels */}
           <CarSprite x={98} y={64} angle={0} scale={0.65} tone="ego" signal="left" wheelAngle={0} showWheels />
-          {/* Oncoming car going straight */}
-          <CarSprite x={76} y={24} angle={180} scale={0.62} tone="other" />
-          <line x1="76" y1="40" x2="76" y2="92" stroke="#4ADE80" strokeWidth="2.2" markerEnd={`url(#${uid}-green)`} />
+          <line x1="76" y1="20" x2="76" y2="92" stroke="#4ADE80" strokeWidth="2" strokeDasharray="5 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+          <MotionPathCar pathD="M76 16 V94" durationMs={2600} active={pb.active} phase={0.15} holdStart={0.08} holdEnd={0.12}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
           <text x="10" y="18" fill="#F8FAFC" fontSize="8.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">3. LEFT TURN</text>
           <text x="10" y="96" fill="#38BDF8" fontSize="7.5" fontFamily="JetBrains Mono, monospace">Keep wheels STRAIGHT</text>
         </g>
@@ -1437,8 +1866,10 @@ function RightOfWayDiagram() {
           <line x1="88" y1="72" x2="110" y2="72" stroke="#F8FAFC" strokeWidth="2.4" />
           <line x1="112" y1="34" x2="112" y2="54" stroke="#F8FAFC" strokeWidth="2.4" />
           <CarSprite x={98} y={86} angle={0} scale={0.6} tone="ego" />
-          <CarSprite x={132} y={44} angle={-90} scale={0.6} tone="other" />
-          <circle cx="132" cy="44" r="10" fill="none" stroke="#4ADE80" strokeWidth="1.6" />
+          <line x1="138" y1="44" x2="40" y2="44" stroke="#4ADE80" strokeWidth="2" strokeDasharray="5 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+          <MotionPathCar pathD="M136 44 H32" durationMs={3000} active={pb.active} phase={0.0} holdStart={0.22} holdEnd={0.14}>
+            <CarSprite scale={0.6} tone="other" />
+          </MotionPathCar>
           <text x="10" y="18" fill="#F8FAFC" fontSize="8.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">4. ALL-WAY STOP</text>
           <text x="10" y="96" fill="#FACC15" fontSize="7.5" fontFamily="JetBrains Mono, monospace">1st stopped · Tie = Right</text>
         </g>
@@ -1447,43 +1878,71 @@ function RightOfWayDiagram() {
   );
 }
 
-// ==================== 19. NEW: CYCLIST 1-METRE PASS & DUTCH REACH ====================
+// ==================== 19. ANIMATED CYCLIST 1-METRE PASS ====================
 function CyclistPassDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const passPath = "M36 84 C96 84 126 38 185 38 C244 38 270 84 334 84";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Nova Scotia 1-Metre Cyclist Law · Safe Pass"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="cyclist 1-metre pass animation"
+        />
+      }
       footer="You may cross a solid yellow centre line when oncoming traffic is clear to guarantee ≥ 1.0 m of space."
     >
       <svg viewBox="0 0 360 132" className="w-full h-auto block" role="img" aria-label="1 metre passing clearance for cyclists">
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="132" rx="8" fill="#1E293B" />
-        {/* Solid yellow centre line */}
         <line x1="0" y1="54" x2="360" y2="54" stroke="#FACC15" strokeWidth="2.6" />
-        {/* Curb right (bottom) */}
         <rect x="0" y="114" width="360" height="18" fill="#334155" />
         <line x1="0" y1="114" x2="360" y2="114" stroke="#CBD5E1" strokeWidth="2.2" />
 
         {/* Cyclist */}
         <g transform="translate(185 98)">
+          <circle cx="0" cy="0" r="14" fill="#22C55E" opacity="0.16" className="anim-pulse" />
           <line x1="-10" y1="0" x2="10" y2="0" stroke="#4ADE80" strokeWidth="3.2" strokeLinecap="round" />
           <circle cx="0" cy="0" r="4.5" fill="#F8FAFC" stroke="#15803D" strokeWidth="1.5" />
         </g>
 
-        {/* Passing trajectory crossing yellow line safely */}
+        {/* Flowing passing trajectory */}
         <path
-          d="M52 84 C98 84 126 42 185 42 C244 42 270 84 322 84"
+          d={passPath}
           fill="none"
           stroke="#38BDF8"
           strokeWidth="2.6"
           strokeDasharray="6 4"
+          className="anim-dash"
           markerEnd={`url(#${uid}-blue)`}
         />
 
-        {/* Passing ego car */}
-        <CarSprite x={185} y={42} angle={90} scale={0.92} tone="ego" />
+        {/* Animated passing Ego car */}
+        <MotionPathCar
+          pathD={passPath}
+          durationMs={3800}
+          active={pb.active}
+          phase={0.1}
+          holdStart={0.05}
+          holdEnd={0.12}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.88} tone="ego" />
+        </MotionPathCar>
 
-        {/* 1.0 m clearance bracket */}
+        {/* 1.0 m clearance badge */}
         <line x1="185" y1="56" x2="185" y2="91" stroke="#4ADE80" strokeWidth="2.2" />
         <rect x="196" y="64" width="66" height="18" rx="4" fill="#15803D" />
         <text x="229" y="76" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
@@ -1501,38 +1960,64 @@ function CyclistPassDiagram() {
   );
 }
 
-// ==================== 20. NEW: MOVE OVER LAW ====================
+// ==================== 20. ANIMATED MOVE OVER LAW ====================
 function MoveOverDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const movePath = "M36 74 H102 C136 74 150 34 196 34 H336";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Nova Scotia Move Over Law · Flashing Lights on Shoulder"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="move over law animation"
+        />
+      }
       footer="Slow to 60 km/h (or posted limit if lower) AND safely change one lane farther away."
     >
       <svg viewBox="0 0 360 138" className="w-full h-auto block" role="img" aria-label="Move Over law slow to 60 and change lanes">
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="138" rx="8" fill="#1E293B" />
-        {/* Lanes */}
         <line x1="0" y1="14" x2="360" y2="14" stroke="#FACC15" strokeWidth="2.4" />
-        <line x1="0" y1="54" x2="360" y2="54" stroke="#F8FAFC" strokeWidth="2" strokeDasharray="10 8" />
+        <line x1="0" y1="54" x2="360" y2="54" stroke="#F8FAFC" strokeWidth="2" strokeDasharray="10 8" className="anim-dash-rev" />
         <line x1="0" y1="94" x2="360" y2="94" stroke="#F8FAFC" strokeWidth="2.2" />
-        {/* Shoulder */}
         <rect x="0" y="96" width="360" height="42" fill="#334155" />
 
-        {/* Stopped Emergency Vehicle on right shoulder */}
+        {/* Stopped Emergency Vehicle with flashing lightbar */}
         <CarSprite x={246} y={114} angle={90} scale={0.92} tone="emergency" />
         <text x="246" y="135" textAnchor="middle" fill="#FCA5A5" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           POLICE / TOW / AMBULANCE
         </text>
 
-        {/* Ego car moving from right lane to left lane */}
-        <CarSprite x={72} y={74} angle={90} scale={0.86} tone="ego" signal="left" />
-        <path d="M98 74 C134 74 148 34 196 34 H322" fill="none" stroke="#38BDF8" strokeWidth="2.8" markerEnd={`url(#${uid}-blue)`} />
-        <CarSprite x={246} y={34} angle={90} scale={0.86} tone="ego" />
+        {/* Flowing lane-change path */}
+        <path d={movePath} fill="none" stroke="#38BDF8" strokeWidth="2.6" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
 
-        {/* Speed badge */}
-        <rect x="132" y="18" width="84" height="24" rx="5" fill="#DC2626" />
-        <text x="174" y="33.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+        {/* Live Ego car signalling left and moving one lane away */}
+        <MotionPathCar
+          pathD={movePath}
+          durationMs={3800}
+          active={pb.active}
+          phase={0.05}
+          holdStart={0.05}
+          holdEnd={0.12}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.86} tone="ego" signal="left" />
+        </MotionPathCar>
+
+        <rect x="128" y="18" width="84" height="22" rx="5" fill="#DC2626" />
+        <text x="170" y="32.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           ≤ 60 km/h
         </text>
       </svg>
@@ -1540,11 +2025,50 @@ function MoveOverDiagram() {
   );
 }
 
-// ==================== 21. NEW: HIGH BEAMS (150 m / 60 m) ====================
+// ==================== 21. ANIMATED HIGH BEAMS (150 m / 60 m) ====================
 function HighBeamDiagram() {
+  const [dimmed, setDimmed] = useState(false);
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active, 2100, () => {
+    setDimmed((d) => !d);
+  });
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Night Driving · High-Beam Dimming Thresholds"
+      interactive
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="high beam dimming animation" />}
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setDimmed(false);
+              pb.setPlaying(false);
+            }}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              !dimmed ? "bg-amber-500 text-slate-950 font-semibold" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            High Beams (Open Road)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDimmed(true);
+              pb.setPlaying(false);
+            }}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              dimmed ? "bg-blue text-white font-semibold" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            Dimmed Low Beams (≤150m / ≤60m)
+          </button>
+        </div>
+      }
       footer="Dim high beams at 150 m for oncoming cars and 60 m when following. Use full headlights (not DRLs) so tail lights turn on."
     >
       <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label="High beam dimming distances 150m oncoming and 60m following">
@@ -1553,88 +2077,238 @@ function HighBeamDiagram() {
         {/* Top: Oncoming 150 m */}
         <rect x="8" y="8" width="344" height="66" rx="6" fill="#0F172A" stroke="#1E293B" strokeWidth="1" />
         <line x1="12" y1="41" x2="348" y2="41" stroke="#FACC15" strokeWidth="1.6" strokeDasharray="8 6" />
-        {/* Headlight beam cone */}
-        <polygon points="74,54 258,28 258,68" fill="#FEF08A" opacity="0.22" />
+        {/* Dynamic beam cone */}
+        <polygon
+          points={dimmed ? "74,54 156,42 156,66" : "74,54 276,22 276,68"}
+          fill={dimmed ? "#38BDF8" : "#FEF08A"}
+          opacity={dimmed ? "0.26" : "0.24"}
+        />
         <CarSprite x={54} y={54} angle={90} scale={0.76} tone="ego" />
-        <CarSprite x={294} y={28} angle={-90} scale={0.76} tone="other" />
-        <rect x="128" y="13" width="104" height="18" rx="4" fill="#1E293B" stroke="#FACC15" strokeWidth="1" />
-        <text x="180" y="25" textAnchor="middle" fill="#FDE047" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          ONCOMING: 150 m
+        <CarSprite x={dimmed ? 228 : 302} y={28} angle={-90} scale={0.76} tone="other" smooth />
+        <rect x="118" y="12" width="124" height="18" rx="4" fill="#1E293B" stroke={dimmed ? "#38BDF8" : "#FACC15"} strokeWidth="1" />
+        <text x="180" y="24" textAnchor="middle" fill={dimmed ? "#7DD3FC" : "#FDE047"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          {dimmed ? "≤ 150 m → LOW BEAM" : "ONCOMING: DIM AT 150 m"}
         </text>
 
         {/* Bottom: Following 60 m */}
         <rect x="8" y="82" width="344" height="66" rx="6" fill="#0F172A" stroke="#1E293B" strokeWidth="1" />
-        <polygon points="104,118 228,100 228,136" fill="#FEF08A" opacity="0.22" />
+        <polygon
+          points={dimmed ? "104,118 168,108 168,128" : "104,118 248,96 248,138"}
+          fill={dimmed ? "#38BDF8" : "#FEF08A"}
+          opacity={dimmed ? "0.26" : "0.24"}
+        />
         <CarSprite x={84} y={118} angle={90} scale={0.76} tone="ego" />
-        <CarSprite x={256} y={118} angle={90} scale={0.76} tone="other" />
-        <rect x="128" y="87" width="104" height="18" rx="4" fill="#1E293B" stroke="#38BDF8" strokeWidth="1" />
-        <text x="180" y="99" textAnchor="middle" fill="#7DD3FC" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          FOLLOWING: 60 m
+        <CarSprite x={dimmed ? 214 : 272} y={118} angle={90} scale={0.76} tone="other" smooth />
+        <rect x="118" y="86" width="124" height="18" rx="4" fill="#1E293B" stroke={dimmed ? "#38BDF8" : "#FACC15"} strokeWidth="1" />
+        <text x="180" y="98" textAnchor="middle" fill={dimmed ? "#7DD3FC" : "#FDE047"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          {dimmed ? "≤ 60 m → LOW BEAM" : "FOLLOWING: DIM AT 60 m"}
         </text>
       </svg>
     </DiagramShell>
   );
 }
 
-// ==================== 22. NEW: 3-POINT TURN (K-TURN) ====================
+// ==================== 22. ANIMATED INTERACTIVE 3-POINT TURN (K-TURN) ====================
 function ThreePointTurnDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [autoCycle, setAutoCycle] = useState(true);
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  useStepAutoPlay(pb.active && autoCycle, 2700, () => {
+    setStep((s) => (s === 3 ? 1 : ((s + 1) as 1 | 2 | 3)));
+  });
+
+  const stepCfg = {
+    1: {
+      pathD: "M64 118 Q154 116 178 36",
+      reverse: false,
+      signal: "left" as const,
+      caption: "Step 1 — Forward Left: Stop at right curb, 360° scan, signal left, turn wheel full LEFT across the road to opposite curb.",
+    },
+    2: {
+      pathD: "M178 36 Q212 64 238 118",
+      reverse: true,
+      signal: "right" as const,
+      caption: "Step 2 — Reverse Right: Shift to Reverse, scan both ways, turn wheel full RIGHT and back smoothly toward the near curb.",
+    },
+    3: {
+      pathD: "M238 118 Q186 116 146 44 H48",
+      reverse: false,
+      signal: "left" as const,
+      caption: "Step 3 — Drive Away: Shift to Drive, check mirrors & blind spot, turn left and proceed smoothly in the opposite lane.",
+    },
+  }[step];
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="3-Point Turn · Residential Narrow Street"
-      footer="Full 360° scan before every move. Never start a 3-point turn near a hill crest, blind curve, or driveway."
+      interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={() => {
+            if (!pb.playing) setAutoCycle(true);
+            pb.toggle();
+          }}
+          onRestart={() => {
+            setStep(1);
+            setAutoCycle(true);
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="3-point turn animation"
+        />
+      }
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              [1, "1. Full Left"],
+              [2, "2. Reverse Right"],
+              [3, "3. Drive Away"],
+            ] as const
+          ).map(([n, label]) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => {
+                setStep(n);
+                setAutoCycle(false);
+                setResetCount((c) => c + 1);
+                pb.setPlaying(true);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
+                step === n ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+      footer={stepCfg.caption}
     >
-      <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label="Three-point turn numbered path">
+      <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label={`Three-point turn step ${step}`}>
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="156" rx="8" fill="#1E293B" />
-        {/* Top & bottom curbs */}
         <rect x="0" y="0" width="360" height="14" fill="#475569" />
         <rect x="0" y="142" width="360" height="14" fill="#475569" />
         <line x1="0" y1="78" x2="360" y2="78" stroke="#FACC15" strokeWidth="2" strokeDasharray="10 8" opacity="0.7" />
 
-        {/* Step 1: Pull right & turn full left across */}
-        <CarSprite x={64} y={118} angle={90} scale={0.76} tone="parked" signal="left" />
-        <path d="M84 118 Q154 116 178 36" fill="none" stroke="#38BDF8" strokeWidth="2.8" markerEnd={`url(#${uid}-blue)`} />
-        <circle cx="136" cy="96" r="9.5" fill="#0B5ED7" />
+        {/* Arc 1 */}
+        <path
+          d="M64 118 Q154 116 178 36"
+          fill="none"
+          stroke="#38BDF8"
+          strokeWidth={step === 1 ? "3" : "2"}
+          opacity={step === 1 ? 1 : 0.32}
+          strokeDasharray={step === 1 ? "6 4" : undefined}
+          className={step === 1 ? "anim-dash" : undefined}
+          markerEnd={`url(#${uid}-blue)`}
+        />
+        <circle cx="136" cy="96" r="9.5" fill={step === 1 ? "#0B5ED7" : "#334155"} />
         <text x="136" y="99.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">1</text>
 
-        {/* Step 2: Reverse full right */}
-        <path d="M180 34 Q212 64 238 118" fill="none" stroke="#FACC15" strokeWidth="2.6" strokeDasharray="5 3" markerEnd={`url(#${uid}-amber)`} />
-        <circle cx="212" cy="76" r="9.5" fill="#B45309" />
+        {/* Arc 2 */}
+        <path
+          d="M178 36 Q212 64 238 118"
+          fill="none"
+          stroke="#FACC15"
+          strokeWidth={step === 2 ? "3" : "2"}
+          opacity={step === 2 ? 1 : 0.32}
+          strokeDasharray="5 3"
+          className={step === 2 ? "anim-dash" : undefined}
+          markerEnd={`url(#${uid}-amber)`}
+        />
+        <circle cx="212" cy="76" r="9.5" fill={step === 2 ? "#B45309" : "#334155"} />
         <text x="212" y="79.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">2</text>
 
-        {/* Step 3: Drive forward in opposite lane */}
-        <path d="M234 118 Q186 116 146 44 H54" fill="none" stroke="#4ADE80" strokeWidth="2.8" markerEnd={`url(#${uid}-green)`} />
-        <circle cx="110" cy="44" r="9.5" fill="#15803D" />
+        {/* Arc 3 */}
+        <path
+          d="M238 118 Q186 116 146 44 H48"
+          fill="none"
+          stroke="#4ADE80"
+          strokeWidth={step === 3 ? "3" : "2"}
+          opacity={step === 3 ? 1 : 0.32}
+          strokeDasharray={step === 3 ? "6 4" : undefined}
+          className={step === 3 ? "anim-dash" : undefined}
+          markerEnd={`url(#${uid}-green)`}
+        />
+        <circle cx="110" cy="44" r="9.5" fill={step === 3 ? "#15803D" : "#334155"} />
         <text x="110" y="47.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">3</text>
 
-        <CarSprite x={48} y={44} angle={-90} scale={0.78} tone="ego" />
+        {/* Animated car executing current step (including true REVERSE in Step 2!) */}
+        <MotionPathCar
+          pathD={stepCfg.pathD}
+          durationMs={2200}
+          active={pb.active}
+          phase={0}
+          holdStart={0.08}
+          holdEnd={0.14}
+          reverse={stepCfg.reverse}
+          loop={false}
+          resetKey={`${step}-${resetCount}`}
+        >
+          <CarSprite scale={0.78} tone="ego" signal={stepCfg.signal} />
+        </MotionPathCar>
       </svg>
     </DiagramShell>
   );
 }
 
-// ==================== 23. NEW: CANADIAN WINTER (ABS, SKID, BLACK ICE) ====================
+// ==================== 23. ANIMATED WINTER (ABS & SKID RECOVERY) ====================
 function WinterSkidDiagram() {
   const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const absPath = "M88 126 Q88 86 132 62 V28";
+  const skidPath = "M260 124 C266 102 282 94 276 74 Q282 52 272 28";
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Winter Control · ABS Braking & Rear Skid Recovery"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="winter control animation"
+        />
+      }
       footer="Bridges & overpasses freeze first (cold air underneath). Clear ALL snow off roof, windows, and lights."
     >
       <svg viewBox="0 0 360 162" className="w-full h-auto block" role="img" aria-label="ABS braking and skid recovery techniques">
         <ArrowMarkers idPrefix={uid} />
+
         {/* Panel A: ABS */}
         <rect x="0" y="0" width="175" height="162" rx="8" fill="#0F172A" stroke="#334155" strokeWidth="1" />
         <text x="10" y="18" fill="#38BDF8" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           A. ABS EMERGENCY STOP
         </text>
-        {/* Icy hazard */}
-        <rect x="70" y="34" width="38" height="16" rx="4" fill="#DC2626" opacity="0.85" />
-        <text x="89" y="45" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">HAZARD</text>
-        {/* Steer-around path */}
-        <path d="M88 122 Q88 86 132 62 V32" fill="none" stroke="#38BDF8" strokeWidth="2.6" markerEnd={`url(#${uid}-blue)`} />
-        <CarSprite x={88} y={118} angle={18} scale={0.74} tone="ego" />
+        <rect x="66" y="34" width="42" height="16" rx="4" fill="#DC2626" opacity="0.88" className="anim-pulse" />
+        <text x="87" y="45" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">HAZARD</text>
+        <path d={absPath} fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+        <MotionPathCar
+          pathD={absPath}
+          durationMs={3400}
+          active={pb.active}
+          phase={0.05}
+          holdStart={0.08}
+          holdEnd={0.18}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.72} tone="ego" />
+        </MotionPathCar>
         <text x="10" y="142" fill="#E2E8F0" fontSize="8" fontWeight="600" fontFamily="Inter, sans-serif">
           STOMP &amp; HOLD FIRMLY
         </text>
@@ -1647,12 +2321,19 @@ function WinterSkidDiagram() {
         <text x="195" y="18" fill="#FACC15" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           B. REAR SKID RECOVERY
         </text>
-        {/* Black ice patch */}
-        <ellipse cx="272" cy="86" rx="48" ry="20" fill="#38BDF8" opacity="0.16" stroke="#38BDF8" strokeWidth="1" strokeDasharray="3 3" />
-        {/* Skid marks */}
-        <path d="M258 122 C264 104 284 96 276 74" fill="none" stroke="#94A3B8" strokeWidth="1.8" strokeDasharray="3 3" />
-        <CarSprite x={274} y={84} angle={-28} scale={0.74} tone="ego" wheelAngle={28} showWheels />
-        <path d="M276 62 Q284 44 274 28" fill="none" stroke="#4ADE80" strokeWidth="2.6" markerEnd={`url(#${uid}-green)`} />
+        <ellipse cx="272" cy="86" rx="48" ry="20" fill="#38BDF8" opacity="0.18" stroke="#38BDF8" strokeWidth="1" strokeDasharray="3 3" />
+        <path d={skidPath} fill="none" stroke="#4ADE80" strokeWidth="2.2" strokeDasharray="5 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+        <MotionPathCar
+          pathD={skidPath}
+          durationMs={3400}
+          active={pb.active}
+          phase={0.05}
+          holdStart={0.08}
+          holdEnd={0.18}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.72} tone="ego" showWheels />
+        </MotionPathCar>
         <text x="195" y="142" fill="#E2E8F0" fontSize="8" fontWeight="600" fontFamily="Inter, sans-serif">
           EASE OFF GAS · NO SLAM BRAKE
         </text>
@@ -1664,12 +2345,17 @@ function WinterSkidDiagram() {
   );
 }
 
-// ==================== 24. NEW: 9-AND-3 STEERING & AIRBAG ZONE ====================
+// ==================== 24. ANIMATED 9-AND-3 STEERING & AIRBAG ZONE ====================
 function SteeringDiagram() {
   const uid = useId().replace(/:/g, "");
+  const pb = useDiagramPlayback(true);
+
   return (
     <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
       label="Airbag-Safe Steering · 9 & 3 Hand Position"
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="steering wheel animation" />}
       footer="9-and-3 keeps wrists out of the central airbag deployment zone and gives balanced push-pull steering control."
     >
       <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label="9 and 3 airbag-safe steering wheel grip">
@@ -1678,12 +2364,18 @@ function SteeringDiagram() {
 
         {/* Steering wheel centred at 112, 78 */}
         <g transform="translate(112 78)">
-          {/* Outer rim */}
-          <circle cx="0" cy="0" r="54" fill="none" stroke="#CBD5E1" strokeWidth="10" />
-          {/* Spokes */}
-          <line x1="-48" y1="4" x2="48" y2="4" stroke="#64748B" strokeWidth="9" />
-          <line x1="0" y1="8" x2="0" y2="50" stroke="#64748B" strokeWidth="9" />
-          {/* Centre airbag hub */}
+          {/* Animated gentle push-pull rotation on the rim + spokes */}
+          <g className="anim-wheel-rock" style={{ transformOrigin: "0px 0px" }}>
+            <circle cx="0" cy="0" r="54" fill="none" stroke="#CBD5E1" strokeWidth="10" />
+            <line x1="-48" y1="4" x2="48" y2="4" stroke="#64748B" strokeWidth="9" />
+            <line x1="0" y1="8" x2="0" y2="50" stroke="#64748B" strokeWidth="9" />
+            <rect x="-64" y="-12" width="18" height="24" rx="7" fill="#0B5ED7" stroke="#93C5FD" strokeWidth="1.6" />
+            <text x="-55" y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="JetBrains Mono, monospace">9</text>
+            <rect x="46" y="-12" width="18" height="24" rx="7" fill="#0B5ED7" stroke="#93C5FD" strokeWidth="1.6" />
+            <text x="55" y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="JetBrains Mono, monospace">3</text>
+          </g>
+
+          {/* Static centre airbag hub */}
           <circle cx="0" cy="0" r="22" fill="#1E293B" stroke="#EF4444" strokeWidth="2" strokeDasharray="4 2" />
           <text x="0" y="-2" textAnchor="middle" fill="#FCA5A5" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
             AIRBAG
@@ -1692,15 +2384,9 @@ function SteeringDiagram() {
             CLEAR
           </text>
 
-          {/* 9 o'clock & 3 o'clock hand pads */}
-          <rect x="-64" y="-12" width="18" height="24" rx="7" fill="#0B5ED7" stroke="#93C5FD" strokeWidth="1.6" />
-          <text x="-55" y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="JetBrains Mono, monospace">9</text>
-          <rect x="46" y="-12" width="18" height="24" rx="7" fill="#0B5ED7" stroke="#93C5FD" strokeWidth="1.6" />
-          <text x="55" y="4" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="700" fontFamily="JetBrains Mono, monospace">3</text>
-
           {/* Push-pull curved arrows */}
-          <path d="M-44 -34 A55 55 0 0 1 -16 -52" fill="none" stroke="#4ADE80" strokeWidth="2.4" markerEnd={`url(#${uid}-green)`} />
-          <path d="M44 34 A55 55 0 0 1 16 52" fill="none" stroke="#38BDF8" strokeWidth="2.4" markerEnd={`url(#${uid}-blue)`} />
+          <path d="M-44 -34 A55 55 0 0 1 -16 -52" fill="none" stroke="#4ADE80" strokeWidth="2.4" strokeDasharray="5 3" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+          <path d="M44 34 A55 55 0 0 1 16 52" fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="5 3" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
         </g>
 
         {/* Explanatory callouts on right */}
