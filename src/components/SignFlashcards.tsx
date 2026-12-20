@@ -1,0 +1,246 @@
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Eye, RotateCcw } from "lucide-react";
+import { signs, type SignGroup } from "../data/guide";
+import { SignSvg } from "../app/signs";
+
+type FlashFilter = "all" | "review" | SignGroup;
+
+export function SignFlashcards({
+  masteredIds,
+  onMarkMastered,
+  onMarkReview,
+  onResetAll,
+}: {
+  masteredIds: string[];
+  onMarkMastered: (id: string) => void;
+  onMarkReview: (id: string) => void;
+  onResetAll: () => void;
+}) {
+  const [filter, setFilter] = useState<FlashFilter>("all");
+  const [idx, setIdx] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+
+  const deck = useMemo(() => {
+    if (filter === "all") return signs;
+    if (filter === "review") return signs.filter((s) => !masteredIds.includes(s.id));
+    return signs.filter((s) => s.group === filter);
+  }, [filter, masteredIds]);
+
+  const safeIdx = deck.length > 0 ? Math.min(idx, deck.length - 1) : 0;
+  const current = deck[safeIdx];
+
+  useEffect(() => {
+    setIdx(0);
+    setRevealed(false);
+  }, [filter]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        if (tag === "BUTTON") return;
+        e.preventDefault();
+        setRevealed((r) => !r);
+      } else if (e.key === "ArrowRight" && deck.length > 0) {
+        setIdx((i) => (i + 1) % deck.length);
+        setRevealed(false);
+      } else if (e.key === "ArrowLeft" && deck.length > 0) {
+        setIdx((i) => (i - 1 + deck.length) % deck.length);
+        setRevealed(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deck.length]);
+
+  const filters: { id: FlashFilter; label: string }[] = [
+    { id: "all", label: `All (${signs.length})` },
+    { id: "review", label: `Needs Review (${signs.length - masteredIds.length})` },
+    { id: "must", label: "Orders" },
+    { id: "parking", label: "Parking" },
+    { id: "warning", label: "Warning" },
+    { id: "work", label: "Work Zones" },
+    { id: "guide", label: "Guide" },
+  ];
+
+  const advance = () => {
+    if (deck.length <= 1) {
+      setRevealed(false);
+      return;
+    }
+    setIdx((i) => (i + 1) % deck.length);
+    setRevealed(false);
+  };
+
+  const masteredPct = Math.round((masteredIds.length / signs.length) * 100);
+
+  return (
+    <div className="space-y-5">
+      {/* Mastery progress & group pills */}
+      <div className="atlas-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-1.5">
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                filter === f.id
+                  ? "bg-ink text-white"
+                  : "bg-surface text-body hover:bg-line"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="text-right">
+            <div className="font-mono text-xs font-semibold text-ink">
+              {masteredIds.length} / {signs.length} Mastered ({masteredPct}%)
+            </div>
+            <div className="w-32 h-1.5 rounded-full bg-surface overflow-hidden mt-1">
+              <div className="h-full bg-emerald transition-all" style={{ width: `${masteredPct}%` }} />
+            </div>
+          </div>
+          {masteredIds.length > 0 && (
+            <button
+              type="button"
+              onClick={onResetAll}
+              className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-muted hover:text-ink hover:bg-surface transition"
+              title="Reset mastered signs"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!current ? (
+        <div className="atlas-card rounded-2xl p-10 text-center space-y-3">
+          <CheckCircle2 className="w-10 h-10 text-emerald mx-auto" />
+          <h3 className="text-xl font-bold text-ink">All 48 Road Signs Mastered!</h3>
+          <p className="text-sm text-body max-w-md mx-auto">
+            You’ve marked every sign in this deck as mastered. Switch back to All Signs or test yourself in the 20-question Visual Road Signs Exam.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilter("all")}
+            className="rounded-xl bg-blue text-white font-semibold px-4 py-2 text-sm hover:bg-blue-hover transition"
+          >
+            Browse Full 48-Sign Deck
+          </button>
+        </div>
+      ) : (
+        <div className="max-w-2xl mx-auto space-y-4">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setRevealed((r) => !r)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setRevealed((r) => !r);
+            }}
+            className="atlas-card rounded-2xl p-6 md:p-8 min-h-[340px] flex flex-col items-center justify-between text-center cursor-pointer select-none"
+          >
+            <div className="w-full flex items-center justify-between text-xs font-mono text-muted">
+              <span>
+                Card {safeIdx + 1} / {deck.length}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full font-semibold ${
+                  masteredIds.includes(current.id)
+                    ? "bg-emerald-soft text-emerald"
+                    : "bg-surface text-muted"
+                }`}
+              >
+                {masteredIds.includes(current.id) ? "Mastered" : "Needs Review"}
+              </span>
+            </div>
+
+            <div className="my-5 flex flex-col items-center">
+              <div className="w-36 h-36 rounded-2xl bg-surface border border-line flex items-center justify-center shadow-inner">
+                <SignSvg id={current.id} size={112} />
+              </div>
+
+              {revealed ? (
+                <div className="mt-5 space-y-2 max-w-lg card-in">
+                  <span className="inline-block font-mono text-[11px] uppercase tracking-wider text-blue font-semibold bg-blue-soft px-2.5 py-0.5 rounded-full">
+                    {current.kind}
+                  </span>
+                  <h3 className="text-2xl font-bold text-ink">{current.name}</h3>
+                  <p className="text-sm md:text-base text-body leading-relaxed">
+                    {current.meaning}
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 space-y-1.5">
+                  <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+                    <Eye className="w-4 h-4 text-blue" />
+                    Click card or press <kbd className="font-mono text-xs px-1.5 py-0.5 rounded bg-surface border border-line">Space</kbd> to reveal
+                  </p>
+                  <p className="text-xs text-muted">Name the sign and state the exact Nova Scotia rule before flipping.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="w-full pt-3 border-t border-line flex items-center justify-between text-xs text-muted font-mono">
+              <span>← / → navigate</span>
+              <span>Space to flip</span>
+            </div>
+          </div>
+
+          {/* Action Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIdx((i) => (i - 1 + deck.length) % deck.length);
+                setRevealed(false);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface px-3.5 py-2.5 text-sm font-medium text-ink transition"
+            >
+              <ChevronLeft className="w-4 h-4" /> Prev
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onMarkReview(current.id);
+                  advance();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-caution/30 bg-caution-soft hover:bg-amber-100 text-caution font-semibold px-4 py-2.5 text-sm transition"
+              >
+                <RotateCcw className="w-4 h-4" /> Review Again
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onMarkMastered(current.id);
+                  if (filter === "review") {
+                    setRevealed(false);
+                  } else {
+                    advance();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald hover:bg-green-800 text-white font-semibold px-4 py-2.5 text-sm transition"
+              >
+                <CheckCircle2 className="w-4 h-4" /> Mastered
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={advance}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface px-3.5 py-2.5 text-sm font-medium text-ink transition"
+            >
+              Next <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

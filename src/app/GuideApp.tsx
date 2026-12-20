@@ -1,378 +1,940 @@
-import { useEffect, useMemo, useState } from "react";
-import { Bookmark, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookOpen,
+  Bookmark,
+  CheckCircle2,
+  ClipboardCheck,
+  Compass,
+  ExternalLink,
+  GraduationCap,
+  Hash,
+  Layers,
+  Search,
+  Signpost,
+  X,
+} from "lucide-react";
 import {
   cards,
-  cats,
   checklist,
   levelLabel,
   signGroups,
   signs,
+  studyCategories,
   type Card,
-  type FilterId,
   type Level,
-  type SignItem,
-} from "@/data/guide";
-import { SignFace, Visual } from "@/app/visuals";
+  type SignGroup,
+  type StudyFilterId,
+} from "../data/guide";
+import { SignSvg } from "./signs";
+import { VisualBlock } from "./visuals";
+import { PracticeExam, type ExamBestScores } from "../components/PracticeExam";
+import { SignFlashcards } from "../components/SignFlashcards";
+import { QuickReference } from "../components/QuickReference";
+import { TestDayHub } from "../components/TestDayHub";
 
-const SAVE_KEY = "drive-test-saved";
-const CHECK_KEY = "drive-test-checks";
+type AppTab = "study" | "signs" | "exam" | "testday";
 
-const levelClass: Record<Level, string> = {
-  critical: "bg-critical-soft text-critical",
-  essential: "bg-blue-soft text-blue",
-  caution: "bg-caution-soft text-caution",
-  note: "bg-surface text-muted",
+const STORAGE_KEYS = {
+  saved: "ns_drive_saved_v2",
+  mastered: "ns_drive_mastered_signs_v2",
+  checklist: "ns_drive_checklist_v2",
+  scores: "ns_drive_exam_scores_v2",
 };
 
-const sourceLabel = {
-  handbook: "Driver’s Handbook, 08/2026",
-  booking: "Access NS booking",
-  local: "Local test routes",
-};
-
-function loadSet(key: string): string[] {
+function loadJson<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
+const levelBadgeStyles: Record<Level, string> = {
+  critical: "bg-critical-soft text-critical border-critical/20",
+  essential: "bg-blue-soft text-blue border-blue/20",
+  caution: "bg-caution-soft text-caution border-caution/20",
+  note: "bg-surface text-muted border-line",
+};
+
+const sourceLabel: Record<Card["source"], string> = {
+  handbook: "2026 Handbook",
+  booking: "Access NS",
+  local: "Halifax Local",
+};
+
+const SHAPE_DECODER = [
+  { shape: "Octagon", color: "Red", meaning: "Complete Stop", bg: "bg-critical text-white" },
+  { shape: "Inverted Triangle", color: "Red/White", meaning: "Yield Right-of-Way", bg: "bg-white text-critical border border-critical" },
+  { shape: "Pentagon", color: "Fluorescent Y-G", meaning: "School Area (30 km/h)", bg: "bg-[#C7EA1F] text-ink" },
+  { shape: "Square / Vertical", color: "White/Black/Red", meaning: "Regulatory Law / Limit", bg: "bg-white text-ink border border-ink" },
+  { shape: "Diamond", color: "Yellow", meaning: "Road / Hazard Warning", bg: "bg-[#FACC15] text-ink" },
+  { shape: "Diamond / Plate", color: "Orange", meaning: "Temporary Work Zone", bg: "bg-[#F97316] text-ink" },
+  { shape: "Rectangle", color: "Green / Blue", meaning: "Highway Guide / Services", bg: "bg-emerald text-white" },
+];
+
 export function GuideApp() {
-  const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<FilterId>("all");
-  const [saved, setSaved] = useState<string[]>([]);
-  const [checks, setChecks] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState<AppTab>("study");
+  const [studyFilter, setStudyFilter] = useState<StudyFilterId>("all");
+  const [studyQuery, setStudyQuery] = useState("");
+  const [showQuickRef, setShowQuickRef] = useState(false);
+
+  const [signsMode, setSignsMode] = useState<"browse" | "flashcards">("browse");
+  const [signGroupFilter, setSignGroupFilter] = useState<"all" | SignGroup>("all");
+  const [signQuery, setSignQuery] = useState("");
+
+  // Persisted user study state
+  const [savedIds, setSavedIds] = useState<string[]>(() => loadJson(STORAGE_KEYS.saved, []));
+  const [masteredSignIds, setMasteredSignIds] = useState<string[]>(() =>
+    loadJson(STORAGE_KEYS.mastered, [])
+  );
+  const [checkedIds, setCheckedIds] = useState<string[]>(() =>
+    loadJson(STORAGE_KEYS.checklist, [])
+  );
+  const [bestScores, setBestScores] = useState<ExamBestScores>(() =>
+    loadJson(STORAGE_KEYS.scores, { rulesBest: null, signsBest: null })
+  );
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setSaved(loadSet(SAVE_KEY));
-    setChecks(loadSet(CHECK_KEY));
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
-  }, [saved, ready]);
-
-  useEffect(() => {
-    if (!ready) return;
-    localStorage.setItem(CHECK_KEY, JSON.stringify(checks));
-  }, [checks, ready]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "/" && document.activeElement?.tagName !== "INPUT") {
-        e.preventDefault();
-        document.getElementById("guide-search")?.focus();
-      }
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(savedIds));
+    } catch {
+      /* ignore quota errors */
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [savedIds]);
 
-  const q = query.trim().toLowerCase();
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.mastered, JSON.stringify(masteredSignIds));
+    } catch {
+      /* ignore */
+    }
+  }, [masteredSignIds]);
 
-  const visible = useMemo(() => {
-    return cards.filter((card) => {
-      if (cat === "saved" && !saved.includes(card.id)) return false;
-      if (cat === "signs") return false;
-      if (cat !== "all" && cat !== "saved" && card.cat !== cat) return false;
-      if (!q) return true;
-      const blob = [card.title, card.lede, ...(card.bullets ?? []), levelLabel[card.level]]
-        .join(" ")
-        .toLowerCase();
-      return blob.includes(q);
-    });
-  }, [cat, q, saved]);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(checkedIds));
+    } catch {
+      /* ignore */
+    }
+  }, [checkedIds]);
 
-  const visibleSigns = useMemo(() => {
-    if (cat !== "all" && cat !== "signs") return [];
-    if (!q) return signs;
-    return signs.filter((s) =>
-      [s.name, s.kind, s.meaning, levelLabel[s.level]].join(" ").toLowerCase().includes(q),
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.scores, JSON.stringify(bestScores));
+    } catch {
+      /* ignore */
+    }
+  }, [bestScores]);
+
+  // Global keyboard shortcut: '/' focuses active search (ignoring inputs), 'Escape' clears
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const isFormField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if (e.key === "/" && !isFormField) {
+        if (tab === "study" || (tab === "signs" && signsMode === "browse")) {
+          e.preventDefault();
+          searchInputRef.current?.focus();
+        }
+      } else if (e.key === "Escape") {
+        if (tab === "study" && studyQuery) {
+          setStudyQuery("");
+          searchInputRef.current?.blur();
+        } else if (tab === "signs" && signQuery) {
+          setSignQuery("");
+          searchInputRef.current?.blur();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [tab, signsMode, studyQuery, signQuery]);
+
+  const toggleSave = (id: string) => {
+    setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const markSignMastered = (id: string) => {
+    setMasteredSignIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const markSignReview = (id: string) => {
+    setMasteredSignIds((prev) => prev.filter((x) => x !== id));
+  };
+
+  const toggleSignMastered = (id: string) => {
+    setMasteredSignIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
-  }, [cat, q]);
+  };
 
-  const done = checks.length;
+  const toggleChecklist = (id: string) => {
+    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
-  function toggleSave(id: string) {
-    setSaved((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
-  }
+  const handleSaveScore = (mode: "rules" | "signs", pct: number) => {
+    setBestScores((prev) => ({
+      rulesBest:
+        mode === "rules"
+          ? prev.rulesBest === null
+            ? pct
+            : Math.max(prev.rulesBest, pct)
+          : prev.rulesBest,
+      signsBest:
+        mode === "signs"
+          ? prev.signsBest === null
+            ? pct
+            : Math.max(prev.signsBest, pct)
+          : prev.signsBest,
+    }));
+  };
 
-  function toggleCheck(id: string) {
-    setChecks((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
-  }
+  const filteredCards = useMemo(() => {
+    const q = studyQuery.trim().toLowerCase();
+    return cards.filter((card) => {
+      if (studyFilter === "saved" && !savedIds.includes(card.id)) return false;
+      if (studyFilter !== "all" && studyFilter !== "saved" && card.cat !== studyFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = `${card.title} ${card.lede} ${(card.bullets ?? []).join(" ")}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [studyFilter, studyQuery, savedIds]);
+
+  const filteredSigns = useMemo(() => {
+    const q = signQuery.trim().toLowerCase();
+    return signs.filter((s) => {
+      if (signGroupFilter !== "all" && s.group !== signGroupFilter) return false;
+      if (!q) return true;
+      return `${s.name} ${s.kind} ${s.meaning}`.toLowerCase().includes(q);
+    });
+  }, [signGroupFilter, signQuery]);
+
+  const checklistPct = Math.round((checkedIds.length / checklist.length) * 100);
+
+  const navTabs: { id: AppTab; label: string; shortLabel: string; icon: typeof BookOpen }[] = [
+    { id: "study", label: "Study Guide", shortLabel: "Study", icon: BookOpen },
+    { id: "signs", label: "Road Signs", shortLabel: "Signs", icon: Signpost },
+    { id: "exam", label: "Practice Exam", shortLabel: "Exam", icon: GraduationCap },
+    { id: "testday", label: "Test Day", shortLabel: "Test Day", icon: ClipboardCheck },
+  ];
+
+  const switchTab = (next: AppTab) => {
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const heroImageUrl = `${import.meta.env.BASE_URL}hero-atlas.jpg`;
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-4 px-4 py-3 md:pr-36">
-          <a href="#top" className="flex items-baseline gap-2">
-            <span className="text-base font-semibold tracking-tight">Drive Test</span>
-            <span className="hidden text-sm text-muted sm:inline">Halifax · Class 5</span>
-          </a>
-          <nav className="flex items-center gap-4 text-sm text-muted">
-            <a href="#rules" className="hover:text-ink">
-              Rules
-            </a>
-            <a href="#signs" className="hover:text-ink">
-              Signs
-            </a>
-            <a href="#day" className="rounded-full bg-blue px-3 py-2 text-sm font-medium text-paper">
-              Test day
-            </a>
-          </nav>
-        </div>
-      </header>
-
-      <main id="top" className="mx-auto max-w-[1100px] px-4 pb-24">
-        <section className="pt-10 pb-8 md:pt-16 md:text-center">
-          <p className="font-mono text-xs tracking-widest text-faint uppercase">
-            Nova Scotia · Traffic Safety Act · 2026
-          </p>
-          <h1 className="display mt-4 max-w-3xl md:mx-auto">The road test, made skimmable.</h1>
-          <p className="mt-5 max-w-xl text-muted md:mx-auto">
-            Rules, speeds, signs, and the parking moves an examiner watches — pulled from the
-            August 2026 Driver’s Handbook, written for a Halifax Class 5 test.
-          </p>
-        </section>
-
-        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
-          {[
-            ["30 min", "Class 5 test"],
-            ["$52.54", "Fee with HST"],
-            ["30 km/h", "Kids in a school zone"],
-            ["2 weeks", "Wait after a fail"],
-          ].map(([n, l]) => (
-            <div key={l} className="bg-paper px-4 py-5">
-              <p className="text-2xl font-semibold tracking-tight tabular-nums">{n}</p>
-              <p className="text-sm leading-5 text-muted">{l}</p>
+    <div className="min-h-screen flex flex-col bg-paper text-ink pb-20 md:pb-0">
+      {/* ==================== STICKY TOP BAR ==================== */}
+      <header className="sticky top-0 z-40 bg-paper/90 backdrop-blur-md border-b border-line">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
+          {/* Brand */}
+          <button
+            type="button"
+            onClick={() => {
+              setTab("study");
+              setStudyFilter("all");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="flex items-center gap-2.5 text-left group shrink-0"
+          >
+            <div className="w-8 h-8 rounded-lg bg-ink text-white flex items-center justify-center shadow-sm group-hover:bg-blue transition">
+              <Compass className="w-4 h-4" />
             </div>
-          ))}
-        </section>
-
-        <section className="mt-8 grid gap-3 sm:grid-cols-3">
-          {[
-            ["Critical", "A fault that fails tests or breaks a hard rule.", "bg-critical"],
-            ["Essential", "Examiners score this every route.", "bg-blue"],
-            ["Caution", "Easy to miss. Still on the test.", "bg-caution"],
-          ].map(([name, copy, dot]) => (
-            <div key={name} className="flex gap-3 rounded-2xl bg-surface px-4 py-4">
-              <span className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
-              <div>
-                <p className="text-base font-medium leading-6">{name}</p>
-                <p className="text-sm leading-5 text-muted">{copy}</p>
+            <div>
+              <div className="font-display font-bold text-sm sm:text-base leading-none text-ink">
+                Drive Test
+              </div>
+              <div className="font-mono text-[10px] text-muted tracking-wider uppercase mt-0.5">
+                NS Class 5 Atlas
               </div>
             </div>
-          ))}
-        </section>
+          </button>
 
-        <section id="day" className="scroll-mt-24 pt-16">
-          <h2 className="section-title">Before you leave the house.</h2>
-          <p className="mt-3 max-w-xl text-muted">
-            {done} of {checklist.length} checked. Stays on this phone.
-          </p>
-          <ul className="mt-6 grid gap-2 sm:grid-cols-2">
-            {checklist.map((item) => {
-              const on = checks.includes(item.id);
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggleCheck(item.id)}
-                    className={`flex min-h-11 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-base leading-6 ${
-                      on ? "border-blue bg-blue-soft" : "border-line bg-paper"
-                    }`}
-                  >
-                    <span
-                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
-                        on ? "border-blue bg-blue text-paper" : "border-line"
-                      }`}
-                      aria-hidden
-                    >
-                      {on ? "✓" : ""}
-                    </span>
-                    <span className={on ? "text-muted line-through" : ""}>{item.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <div className="sticky top-[57px] z-10 -mx-4 mt-12 border-y border-line bg-paper/95 px-4 py-3 backdrop-blur-md">
-          <label className="flex items-center gap-2 rounded-full border border-line bg-paper px-4">
-            <Search className="h-4 w-4 text-faint" aria-hidden />
-            <input
-              id="guide-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search parking, school zone, 30…"
-              className="h-11 w-full bg-transparent text-base outline-none placeholder:text-faint"
-            />
-            {query ? (
-              <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="text-muted">
-                <X className="h-4 w-4" />
-              </button>
-            ) : (
-              <span className="hidden font-mono text-xs text-faint sm:inline">/</span>
-            )}
-          </label>
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-            {cats.map((c) => {
-              const on = cat === c.id;
+          {/* Desktop Mode Navigation */}
+          <nav aria-label="Primary sections" className="hidden md:flex items-center gap-1 bg-surface p-1 rounded-xl border border-line">
+            {navTabs.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
               return (
                 <button
-                  key={c.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => setCat(c.id)}
-                  className={`shrink-0 rounded-full px-3 py-2 text-sm ${
-                    on ? "bg-ink text-paper" : "bg-surface text-muted"
+                  onClick={() => switchTab(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+                    active
+                      ? "bg-card text-ink shadow-xs font-semibold"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
-                  {c.label}
-                  {c.id === "saved" && saved.length > 0 ? ` ${saved.length}` : ""}
+                  <Icon className={`w-4 h-4 ${active ? "text-blue" : ""}`} />
+                  {item.label}
                 </button>
               );
             })}
-          </div>
-        </div>
+          </nav>
 
-        {cat !== "signs" ? (
-        <section id="rules" className="scroll-mt-40 pt-8">
-          {visible.length === 0 ? (
-            <p className="py-16 text-center text-muted">Nothing matches. Try “stop”, “park”, or “30”.</p>
-          ) : (
-            <ul className="grid gap-4 md:grid-cols-2">
-              {visible.map((card, i) => (
-                <CardView
-                  key={card.id}
-                  card={card}
-                  saved={saved.includes(card.id)}
-                  onSave={() => toggleSave(card.id)}
-                  delay={Math.min(i, 8)}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
-        ) : null}
-
-        {visibleSigns.length > 0 ? (
-          <section id="signs" className={`scroll-mt-24 ${cat === "signs" ? "pt-8" : "pt-20"}`}>
-            <h2 className="section-title">Signs worth knowing cold.</h2>
-            <p className="mt-3 max-w-xl text-muted">
-              Octagon is only stop. Inverted triangle is only yield. A yellow diamond warns.
-              Fluorescent pentagon is a school area. Orange means the usual lane and the usual
-              speed are paused.
-            </p>
-            {signGroups.map((group) => {
-              const items = visibleSigns.filter((s) => s.group === group.id);
-              if (items.length === 0) return null;
-              return (
-                <div key={group.id} className="mt-10">
-                  <h3 className="text-lg font-semibold tracking-tight">{group.title}</h3>
-                  <p className="mt-1 max-w-xl text-sm leading-5 text-muted">{group.lede}</p>
-                  <SignGrid items={items} />
-                </div>
-              );
-            })}
-          </section>
-        ) : cat === "signs" ? (
-          <p className="py-16 text-center text-muted">No sign matches that.</p>
-        ) : null}
-
-        <footer className="mt-20 border-t border-line pt-8 text-sm leading-6 text-muted">
-          <p>
-            Written from the Nova Scotia Driver’s Handbook (August 2026, ISBN 978-1-77448-826-3)
-            under the Traffic Safety Act, plus the Access Nova Scotia Class 5 booking page.
-            Halifax test-centre notes are labelled as local instructor practice, not government
-            routes.
-          </p>
-          <p className="mt-3">
-            This is a study aid, not legal advice and not an official Registry of Motor Vehicles
-            site. Confirm anything that could change at{" "}
-            <a className="text-blue underline" href="https://novascotia.ca/book-a-road-test/">
-              novascotia.ca/book-a-road-test
-            </a>
-            .
-          </p>
-        </footer>
-      </main>
-    </div>
-  );
-}
-
-function SignGrid({ items }: { items: SignItem[] }) {
-  return (
-    <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {items.map((sign) => (
-        <li key={sign.id} className="rounded-2xl border border-line bg-paper p-4">
-          <SignFace item={sign} />
-          <div className="mt-3 flex items-start justify-between gap-2">
-            <h3 className="text-base leading-6 font-medium">{sign.name}</h3>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${levelClass[sign.level]}`}>
-              {levelLabel[sign.level]}
+          {/* Saved Cards Shortcut */}
+          <button
+            type="button"
+            onClick={() => {
+              setTab("study");
+              setStudyFilter((prev) => (prev === "saved" ? "all" : "saved"));
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-mono font-semibold transition shrink-0 ${
+              tab === "study" && studyFilter === "saved"
+                ? "border-blue bg-blue text-white"
+                : "border-line bg-card text-ink hover:bg-surface"
+            }`}
+            title="View saved study cards"
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            <span>Saved</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                tab === "study" && studyFilter === "saved"
+                  ? "bg-white/20 text-white"
+                  : "bg-surface text-ink"
+              }`}
+            >
+              {savedIds.length}
             </span>
-          </div>
-          <p className="mt-1 font-mono text-[11px] tracking-wide text-faint uppercase">{sign.kind}</p>
-          <p className="mt-2 text-sm leading-5 text-muted">{sign.meaning}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
+          </button>
+        </div>
+      </header>
 
-function CardView({
-  card,
-  saved,
-  onSave,
-  delay,
-}: {
-  card: Card;
-  saved: boolean;
-  onSave: () => void;
-  delay: number;
-}) {
-  return (
-    <li
-      className="card-in rounded-2xl border border-line bg-paper p-5"
-      style={{ animationDelay: `${delay * 40}ms` }}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${levelClass[card.level]}`}>
-          {levelLabel[card.level]}
-        </span>
-        <button
-          type="button"
-          onClick={onSave}
-          aria-pressed={saved}
-          aria-label={saved ? "Remove saved card" : "Save card"}
-          className={`grid h-11 w-11 place-items-center rounded-full ${saved ? "bg-blue text-paper" : "bg-surface text-muted"}`}
+      {/* ==================== MAIN CONTENT ==================== */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 md:py-9 space-y-7">
+        {/* 2-COLUMN EDITORIAL HERO (Displayed on Study Guide) */}
+        {tab === "study" && (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue/20 bg-blue-soft px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-blue">
+                Nova Scotia · Traffic Safety Act · 2026
+              </div>
+
+              <h1 className="display-hero text-ink">
+                Pass the Nova Scotia Class 5 Test with Precision.
+              </h1>
+
+              <p className="text-body text-base md:text-lg max-w-xl leading-relaxed">
+                A complete technical study atlas built directly from the 2026 NS Driver’s Handbook — pairing <strong>24 precision SVG maneuver diagrams</strong>, <strong>48 authentic Canadian road signs</strong>, and <strong>50 exam questions</strong>.
+              </p>
+
+              {/* 4 Vitals Pills */}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[
+                  "20+20 Written · 80%",
+                  "30 min Road · $52.54",
+                  "30 km/h School Zone",
+                  "≤ 30 cm Curb",
+                ].map((vital) => (
+                  <span
+                    key={vital}
+                    className="rounded-lg border border-line bg-card px-2.5 py-1 font-mono text-xs font-medium text-ink shadow-2xs"
+                  >
+                    {vital}
+                  </span>
+                ))}
+              </div>
+
+              {/* Primary CTAs */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => switchTab("exam")}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue hover:bg-blue-hover text-white font-semibold px-5 py-2.5 text-sm shadow-xs transition"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  Take Practice Exam
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignsMode("flashcards");
+                    switchTab("signs");
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-line bg-card hover:bg-surface text-ink font-semibold px-5 py-2.5 text-sm transition"
+                >
+                  <Signpost className="w-4 h-4 text-blue" />
+                  Drill 48 Road Signs
+                </button>
+              </div>
+            </div>
+
+            {/* Framed Editorial Illustration */}
+            <div className="lg:col-span-5">
+              <div className="atlas-card rounded-2xl p-2.5 bg-card">
+                <div className="relative rounded-xl overflow-hidden bg-surface aspect-[16/10]">
+                  <img
+                    src={heroImageUrl}
+                    alt="Technical driving atlas illustration showing Nova Scotia coastal roads, roundabouts, and parking maneuvers"
+                    className="w-full h-full object-cover"
+                    loading="eager"
+                  />
+                </div>
+                <div className="px-2 pt-2.5 pb-1 flex items-center justify-between text-[11px] font-mono text-muted">
+                  <span>ATLANTIC DRIVING ATLAS</span>
+                  <span className="text-ink font-semibold">24 Diagrams · 48 Signs</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* LIVE STUDY READINESS STRIP */}
+        <section
+          aria-label="Study readiness progress"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"
         >
-          <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
-        </button>
-      </div>
-      <h3 className="mt-3 text-xl leading-7 font-semibold tracking-tight">{card.title}</h3>
-      <p className="mt-2 text-base leading-6 text-ink">{card.lede}</p>
-      {card.bullets ? (
-        <ul className="mt-3 space-y-2 text-sm leading-5 text-muted">
-          {card.bullets.map((b) => (
-            <li key={b} className="flex gap-2">
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-faint" />
-              <span>{b}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {card.visual ? <Visual id={card.visual} /> : null}
-      <p className="mt-4 font-mono text-[11px] tracking-wide text-faint uppercase">
-        {sourceLabel[card.source]}
-      </p>
-    </li>
+          <button
+            type="button"
+            onClick={() => switchTab("exam")}
+            className="atlas-card rounded-xl px-3.5 py-2.5 text-left"
+          >
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Rules Exam Best
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between">
+              <span
+                className={`font-display text-lg font-bold ${
+                  bestScores.rulesBest !== null && bestScores.rulesBest >= 80
+                    ? "text-emerald"
+                    : "text-ink"
+                }`}
+              >
+                {bestScores.rulesBest !== null ? `${bestScores.rulesBest}%` : "—"}
+              </span>
+              <span className="font-mono text-[10px] text-muted">Pass 80%</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchTab("exam")}
+            className="atlas-card rounded-xl px-3.5 py-2.5 text-left"
+          >
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Signs Exam Best
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between">
+              <span
+                className={`font-display text-lg font-bold ${
+                  bestScores.signsBest !== null && bestScores.signsBest >= 80
+                    ? "text-emerald"
+                    : "text-ink"
+                }`}
+              >
+                {bestScores.signsBest !== null ? `${bestScores.signsBest}%` : "—"}
+              </span>
+              <span className="font-mono text-[10px] text-muted">Pass 80%</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSignsMode("flashcards");
+              switchTab("signs");
+            }}
+            className="atlas-card rounded-xl px-3.5 py-2.5 text-left"
+          >
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Signs Mastered
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between">
+              <span className="font-display text-lg font-bold text-ink">
+                {masteredSignIds.length}/{signs.length}
+              </span>
+              <span className="font-mono text-[10px] text-blue">Drill →</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTab("study");
+              setStudyFilter("saved");
+            }}
+            className="atlas-card rounded-xl px-3.5 py-2.5 text-left"
+          >
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Saved Cards
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between">
+              <span className="font-display text-lg font-bold text-ink">{savedIds.length}</span>
+              <span className="font-mono text-[10px] text-muted">of {cards.length}</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchTab("testday")}
+            className="atlas-card rounded-xl px-3.5 py-2.5 text-left col-span-2 sm:col-span-1"
+          >
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Test-Day Ready
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between">
+              <span
+                className={`font-display text-lg font-bold ${
+                  checklistPct === 100 ? "text-emerald" : "text-ink"
+                }`}
+              >
+                {checklistPct}%
+              </span>
+              <span className="font-mono text-[10px] text-muted">
+                {checkedIds.length}/{checklist.length}
+              </span>
+            </div>
+          </button>
+        </section>
+
+        {/* ==================== TAB 1: STUDY GUIDE ==================== */}
+        {tab === "study" && (
+          <section className="space-y-5">
+            {/* Search + Quick Reference Bar */}
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={studyQuery}
+                  onChange={(e) => setStudyQuery(e.target.value)}
+                  placeholder="Search rules, parking, school zone, winter, demerits… (press /)"
+                  className="w-full rounded-xl border border-line bg-card pl-10 pr-9 py-2.5 text-sm text-ink placeholder:text-faint shadow-2xs focus:border-blue focus:outline-none"
+                />
+                {studyQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setStudyQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowQuickRef((v) => !v)}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition shrink-0 ${
+                  showQuickRef
+                    ? "border-blue bg-blue text-white"
+                    : "border-line bg-card text-ink hover:bg-surface"
+                }`}
+              >
+                <Hash className="w-4 h-4" />
+                {showQuickRef ? "Hide Key Numbers & Demerits" : "Key Numbers & Demerits"}
+              </button>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              {studyCategories.map((c) => {
+                const active = studyFilter === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setStudyFilter(c.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                      active
+                        ? "bg-ink text-white shadow-xs"
+                        : "bg-card border border-line text-body hover:bg-surface"
+                    }`}
+                  >
+                    {c.label}
+                    {c.id === "saved" ? ` (${savedIds.length})` : ""}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Collapsible Quick Reference Sheet */}
+            {showQuickRef && <QuickReference />}
+
+            {/* Results Counter */}
+            <div className="flex items-center justify-between text-xs font-mono text-muted">
+              <span>
+                Showing <strong className="text-ink">{filteredCards.length}</strong> of {cards.length} study modules
+              </span>
+              {(studyFilter !== "all" || studyQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudyFilter("all");
+                    setStudyQuery("");
+                  }}
+                  className="text-blue hover:underline font-semibold"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
+
+            {/* Adaptive Card Grid — ZERO masonry voids! */}
+            {filteredCards.length === 0 ? (
+              <div className="atlas-card rounded-2xl p-10 text-center space-y-2">
+                <p className="text-base font-semibold text-ink">No matching study cards found.</p>
+                <p className="text-sm text-muted">
+                  {studyFilter === "saved"
+                    ? "Tap the bookmark button on any card to build your personal pre-test review list."
+                    : "Try a shorter keyword or switch back to All Topics."}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {filteredCards.map((card) => {
+                  const isSaved = savedIds.includes(card.id);
+                  const hasVisual = Boolean(card.visual);
+                  return (
+                    <article
+                      key={card.id}
+                      className={`atlas-card rounded-2xl p-5 md:p-6 flex flex-col justify-between ${
+                        hasVisual ? "lg:col-span-2" : ""
+                      }`}
+                    >
+                      <div
+                        className={
+                          hasVisual
+                            ? "grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start"
+                            : "space-y-3"
+                        }
+                      >
+                        {/* Copy Column */}
+                        <div className={hasVisual ? "lg:col-span-5 space-y-3" : "space-y-3"}>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide ${
+                                  levelBadgeStyles[card.level]
+                                }`}
+                              >
+                                {levelLabel[card.level]}
+                              </span>
+                              <span className="font-mono text-[11px] text-muted px-2 py-0.5 rounded-full bg-surface">
+                                {sourceLabel[card.source]}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => toggleSave(card.id)}
+                              aria-pressed={isSaved}
+                              aria-label={isSaved ? "Remove from saved" : "Save card"}
+                              className={`p-1.5 rounded-lg border transition ${
+                                isSaved
+                                  ? "border-blue bg-blue-soft text-blue"
+                                  : "border-transparent text-muted hover:text-ink hover:bg-surface"
+                              }`}
+                            >
+                              <Bookmark
+                                className="w-4 h-4"
+                                fill={isSaved ? "currentColor" : "none"}
+                              />
+                            </button>
+                          </div>
+
+                          <h2 className="text-lg md:text-xl font-bold text-ink leading-snug">
+                            {card.title}
+                          </h2>
+                          <p className="text-sm md:text-[15px] text-body leading-relaxed">
+                            {card.lede}
+                          </p>
+
+                          {card.bullets && card.bullets.length > 0 && (
+                            <ul className="space-y-1.5 pt-1 text-sm text-body">
+                              {card.bullets.map((b, i) => (
+                                <li key={i} className="flex items-start gap-2 leading-relaxed">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue mt-2 shrink-0" />
+                                  <span>{b}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        {/* Precision Visual Diagram Column */}
+                        {card.visual && (
+                          <div className="lg:col-span-7">
+                            <VisualBlock kind={card.visual} />
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ==================== TAB 2: ROAD SIGNS (48 AUTHENTIC CANADIAN SIGNS) ==================== */}
+        {tab === "signs" && (
+          <section className="space-y-6 card-in">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-wider text-blue font-semibold">
+                  Canadian TAC &amp; Nova Scotia Standard · 48 Signs
+                </p>
+                <h2 className="section-heading mt-1">Road Signs Atlas &amp; Flashcards</h2>
+                <p className="text-body mt-1 max-w-2xl">
+                  Learn every sign shape, colour, and prohibition rule — including Nova Scotia’s RA-5 ‘X’ crosswalk, RB-55 No Stopping octagon, and bridge reversible lanes.
+                </p>
+              </div>
+
+              {/* Browse vs Flashcard Mode Toggle */}
+              <div className="inline-flex items-center bg-surface p-1 rounded-xl border border-line shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSignsMode("browse")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    signsMode === "browse"
+                      ? "bg-card text-ink shadow-xs"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  <Signpost className="w-3.5 h-3.5 text-blue" />
+                  Browse All 48 Signs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSignsMode("flashcards")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    signsMode === "flashcards"
+                      ? "bg-card text-ink shadow-xs"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 text-blue" />
+                  Flashcard Drill
+                </button>
+              </div>
+            </div>
+
+            {/* Sign Shape & Colour Decoder Strip */}
+            <div className="atlas-card rounded-2xl p-4 space-y-2.5">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-muted font-semibold">
+                Sign Shape &amp; Colour Decoder (Recognize Before Reading)
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                {SHAPE_DECODER.map((d) => (
+                  <div key={d.shape} className="rounded-xl bg-paper border border-line p-2.5 space-y-1">
+                    <span className={`inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${d.bg}`}>
+                      {d.color}
+                    </span>
+                    <div className="text-xs font-bold text-ink leading-tight">{d.shape}</div>
+                    <div className="text-[11px] text-muted leading-tight">{d.meaning}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {signsMode === "flashcards" ? (
+              <SignFlashcards
+                masteredIds={masteredSignIds}
+                onMarkMastered={markSignMastered}
+                onMarkReview={markSignReview}
+                onResetAll={() => setMasteredSignIds([])}
+              />
+            ) : (
+              <div className="space-y-5">
+                {/* Search + Group Filter */}
+                <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      ref={searchInputRef}
+                      type="search"
+                      value={signQuery}
+                      onChange={(e) => setSignQuery(e.target.value)}
+                      placeholder="Filter signs (e.g., yield, rail, school, RA-5)…"
+                      className="w-full rounded-xl border border-line bg-card pl-10 pr-8 py-2 text-sm text-ink placeholder:text-faint focus:border-blue focus:outline-none"
+                    />
+                    {signQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSignQuery("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink"
+                        aria-label="Clear sign search"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ["all", `All (${signs.length})`],
+                        ["must", "Orders"],
+                        ["parking", "Parking"],
+                        ["warning", "Warning"],
+                        ["work", "Work Zones"],
+                        ["guide", "Guide"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSignGroupFilter(id)}
+                        className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                          signGroupFilter === id
+                            ? "bg-ink text-white"
+                            : "bg-card border border-line text-body hover:bg-surface"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Grouped Sign Gallery with Clean H3 -> H4 Hierarchy */}
+                <div className="space-y-7">
+                  {signGroups
+                    .filter((g) => signGroupFilter === "all" || g.id === signGroupFilter)
+                    .map((group) => {
+                      const items = filteredSigns.filter((s) => s.group === group.id);
+                      if (items.length === 0) return null;
+                      return (
+                        <div key={group.id} className="space-y-3">
+                          <div className="border-b border-line pb-2">
+                            <h3 className="text-lg font-bold text-ink">
+                              {group.title}{" "}
+                              <span className="font-mono text-xs font-normal text-muted">
+                                ({items.length})
+                              </span>
+                            </h3>
+                            <p className="text-sm text-muted">{group.lede}</p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                            {items.map((sign) => {
+                              const mastered = masteredSignIds.includes(sign.id);
+                              return (
+                                <div
+                                  key={sign.id}
+                                  className="atlas-card rounded-2xl p-4 flex items-start gap-3.5"
+                                >
+                                  <div className="w-16 h-16 rounded-xl bg-surface border border-line flex items-center justify-center shrink-0">
+                                    <SignSvg id={sign.id} size={52} />
+                                  </div>
+                                  <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <h4 className="text-sm font-bold text-ink leading-snug">
+                                        {sign.name}
+                                      </h4>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleSignMastered(sign.id)}
+                                        aria-pressed={mastered}
+                                        title={mastered ? "Mastered (click to unmark)" : "Mark as mastered"}
+                                        className={`shrink-0 p-1 rounded-md transition ${
+                                          mastered
+                                            ? "text-emerald bg-emerald-soft"
+                                            : "text-faint hover:text-ink hover:bg-surface"
+                                        }`}
+                                      >
+                                        <CheckCircle2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                    <div className="font-mono text-[10.5px] text-muted">
+                                      {sign.kind}
+                                    </div>
+                                    <p className="text-xs text-body leading-relaxed pt-0.5">
+                                      {sign.meaning}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ==================== TAB 3: PRACTICE EXAM ==================== */}
+        {tab === "exam" && (
+          <PracticeExam bestScores={bestScores} onSaveScore={handleSaveScore} />
+        )}
+
+        {/* ==================== TAB 4: TEST DAY HUB ==================== */}
+        {tab === "testday" && (
+          <TestDayHub
+            checkedIds={checkedIds}
+            onToggleCheck={toggleChecklist}
+            onResetChecks={() => setCheckedIds([])}
+          />
+        )}
+      </main>
+
+      {/* ==================== FOOTER ==================== */}
+      <footer className="border-t border-line bg-card mt-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-muted">
+          <div className="space-y-1">
+            <div className="font-display font-bold text-ink text-sm">
+              Drive Test — Nova Scotia Class 5 Study Atlas
+            </div>
+            <p className="leading-relaxed max-w-2xl">
+              Content aligned with the <strong>2026 Nova Scotia Driver’s Handbook</strong> (Traffic Safety Act, ISBN 978-1-77448-826-3). Independent study resource — always verify current fees and booking policies directly with Access Nova Scotia.
+            </p>
+          </div>
+          <a
+            href="https://novascotia.ca/sns/access/drivers.asp"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-paper hover:bg-surface px-3.5 py-2 font-semibold text-ink transition shrink-0 self-start md:self-center"
+          >
+            Access Nova Scotia Booking
+            <ExternalLink className="w-3.5 h-3.5 text-blue" />
+          </a>
+        </div>
+      </footer>
+
+      {/* ==================== MOBILE SLIM BOTTOM NAV BAR ==================== */}
+      <nav
+        aria-label="Mobile sections"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur-md border-t border-line px-2 py-1.5"
+      >
+        <div className="grid grid-cols-4 gap-1">
+          {navTabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => switchTab(item.id)}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition ${
+                  active ? "text-blue bg-blue-soft font-semibold" : "text-muted"
+                }`}
+              >
+                <Icon className="w-4 h-4 mb-0.5" />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }
