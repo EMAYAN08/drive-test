@@ -4,7 +4,10 @@ import { SignSvg } from "./signs";
 import {
   MotionPathCar,
   PlayPauseControl,
+  SceneActor,
+  SceneProgressBar,
   useDiagramPlayback,
+  useSceneClock,
   useStepAutoPlay,
 } from "./motion";
 
@@ -173,11 +176,48 @@ function ArrowMarkers({ idPrefix }: { idPrefix: string }) {
   );
 }
 
+function PedestrianSprite() {
+  return (
+    <g>
+      <circle cx="0" cy="0" r="10" fill="#F59E0B" opacity="0.22" className="anim-pulse" />
+      {/* High-vis shoulders */}
+      <ellipse cx="0" cy="0" rx="6.2" ry="3.6" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="1" />
+      {/* Head */}
+      <circle cx="0" cy="0" r="3.1" fill="#F8FAFC" stroke="#0F172A" strokeWidth="0.9" />
+    </g>
+  );
+}
+
+function MiniStopSign({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <polygon
+        points="-4,-9 4,-9 9,-4 9,4 4,9 -4,9 -9,4 -9,-4"
+        fill="#DC2626"
+        stroke="#FFFFFF"
+        strokeWidth="1.2"
+      />
+      <text
+        x="0"
+        y="2.2"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="4.6"
+        fontWeight="800"
+        fontFamily="Space Grotesk, sans-serif"
+      >
+        STOP
+      </text>
+    </g>
+  );
+}
+
 function DiagramShell({
   label,
   interactive,
   controls,
   headerRight,
+  progressBar,
   footer,
   containerRef,
   paused = false,
@@ -187,6 +227,7 @@ function DiagramShell({
   interactive?: boolean;
   controls?: ReactNode;
   headerRight?: ReactNode;
+  progressBar?: ReactNode;
   footer?: ReactNode;
   containerRef?: RefObject<HTMLDivElement | null>;
   paused?: boolean;
@@ -210,6 +251,7 @@ function DiagramShell({
         </div>
       </div>
       {controls && <div className="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800">{controls}</div>}
+      {progressBar}
       <div className="p-3 bg-asphalt">{children}</div>
       {footer && (
         <div className="px-3.5 py-2 bg-slate-950/60 border-t border-slate-800 text-xs text-slate-300">
@@ -578,42 +620,108 @@ function ParallelDiagram() {
   );
 }
 
-// ==================== 3. ANIMATED INTERACTIVE ROUNDABOUT ====================
+// ==================== 3. ANIMATED MULTI-CASE ROUNDABOUT (7 SCENARIOS + EDGE CASES) ====================
+type RoundaboutCase =
+  | "right"
+  | "straight"
+  | "left"
+  | "bothlanes"
+  | "missed"
+  | "ped"
+  | "emergency";
+
 function RoundaboutDiagram() {
   const uid = useId().replace(/:/g, "");
-  const [exit, setExit] = useState<"right" | "straight" | "left">("straight");
+  const [scenario, setScenario] = useState<RoundaboutCase>("straight");
   const [resetCount, setResetCount] = useState(0);
   const pb = useDiagramPlayback(true);
 
-  const paths = {
+  const meta: Record<
+    RoundaboutCase,
+    {
+      label: string;
+      isEdge?: boolean;
+      duration: number;
+      badge: string;
+      badgeTone: string;
+      guidePath: string;
+      caption: string;
+    }
+  > = {
     right: {
-      d: "M204 208 V162 Q204 128 242 128 H326",
-      duration: 3200,
-      laneBadge: "RIGHT LANE",
-      caption: "1st Exit (Right): Enter from RIGHT lane, signal right on approach, yield to circulating cars & crosswalks, exit immediately.",
+      label: "1st Exit (Right)",
+      duration: 4400,
+      badge: "RIGHT LANE · SIGNAL RIGHT",
+      badgeTone: "#38BDF8",
+      guidePath: "M204 220 V174 Q204 134 246 134 H342",
+      caption: "1st Exit (Right): Approach in the RIGHT lane, signal right BEFORE entering, yield to circulating cars & crosswalks, and exit right.",
     },
     straight: {
-      d: "M204 208 V158 A50 50 0 0 0 204 62 V12",
-      duration: 4200,
-      laneBadge: "RIGHT LANE",
-      caption: "2nd Exit (Straight): Stay in outer/right lane (or as lane arrows direct), signal RIGHT once past the 1st exit, shoulder-check, exit straight.",
+      label: "2nd Exit (Straight)",
+      duration: 5000,
+      badge: "RIGHT LANE · SIGNAL PAST 1ST",
+      badgeTone: "#38BDF8",
+      guidePath: "M204 220 V172 C204 160 237 148 237 114 C237 80 204 68 204 54 V12",
+      caption: "2nd Exit (Straight): Enter from the right lane (or per overhead arrows), signal RIGHT as you pass the 1st exit, shoulder-check, and exit straight.",
     },
     left: {
-      d: "M186 208 V152 A38 38 0 1 0 144 100 H36",
-      duration: 5000,
-      laneBadge: "LEFT / INNER LANE",
-      caption: "3rd Exit (Left): Enter from LEFT (inner) lane, circulate counter-clockwise past the 2nd exit, signal RIGHT, shoulder-check, and exit left.",
+      label: "3rd Exit (Left)",
+      duration: 5600,
+      badge: "INNER LANE · NO LANE CHANGE",
+      badgeTone: "#38BDF8",
+      guidePath: "M190 220 V164 C190 154 217 142 217 114 A37 37 0 0 0 180 77 C154 77 146 98 122 100 H18",
+      caption: "3rd Exit (Left): Enter from the LEFT (inner) lane, stay inside past the 2nd exit, signal RIGHT, shoulder-check right, and exit cleanly west.",
     },
-  }[exit];
+    bothlanes: {
+      label: "Edge: Both Lanes",
+      isEdge: true,
+      duration: 6200,
+      badge: "YIELD TO BOTH CIRCULATING LANES",
+      badgeTone: "#FACC15",
+      guidePath: "M204 220 V172 C204 160 237 148 237 114 C237 80 204 68 204 54 V12",
+      caption: "Edge Case — Multi-Lane Yield: Hold behind the yield line until BOTH inner and outer lanes are clear — an inner-lane car may exit across your nose!",
+    },
+    missed: {
+      label: "Edge: Missed Exit",
+      isEdge: true,
+      duration: 6800,
+      badge: "NEVER SWERVE · LOOP 360°",
+      badgeTone: "#F87171",
+      guidePath:
+        "M190 218 V164 C190 152 217 142 217 114 A37 37 0 0 0 143 114 A37 37 0 0 0 217 114 A37 37 0 0 0 180 77 C154 77 146 98 122 100 H18",
+      caption: "Edge Case — Missed Exit: If a car occupies the outer lane beside your exit, NEVER brake or cut across. Calmly loop 360° in the inner lane and exit on the next pass.",
+    },
+    ped: {
+      label: "Edge: Exit Ped.",
+      isEdge: true,
+      duration: 6200,
+      badge: "YIELD AT EXIT CROSSWALK",
+      badgeTone: "#FACC15",
+      guidePath: "M204 220 V172 C204 160 237 148 237 114 C237 80 204 68 204 54 V12",
+      caption: "Edge Case — Pedestrian at Exit: Pedestrians have priority at BOTH entry and exit crosswalks. Slow and stop before the exit crosswalk until clear.",
+    },
+    emergency: {
+      label: "Edge: Emergency",
+      isEdge: true,
+      duration: 6400,
+      badge: "EXIT FIRST → PULL RIGHT",
+      badgeTone: "#F87171",
+      guidePath: "M217 114 C217 86 204 72 204 52 V34 Q204 22 209 16",
+      caption: "Edge Case — Emergency Vehicle: If already inside the circle, NEVER stop inside it! Take your exit first, then pull right and stop past the exit.",
+    },
+  };
 
-  // Counter-clockwise circulating priority car path around outer-mid ring
-  const circPath = "M 180 160 A 50 50 0 1 0 180 60 A 50 50 0 1 0 180 160";
+  const cur = meta[scenario];
+  const clock = useSceneClock(pb.active, cur.duration, `${scenario}-${resetCount}`);
+
+  // Standard safe background circulating path (North -> West -> South, away from east/north exit)
+  const bgInnerCirc = "M180 77 A37 37 0 0 0 143 114 A37 37 0 0 0 180 151";
 
   return (
     <DiagramShell
       containerRef={pb.containerRef}
       paused={!pb.active}
-      label="Multi-Lane Roundabout · Counter-Clockwise"
+      label="Multi-Lane Roundabout · Core Exits & Edge Cases"
       interactive
       headerRight={
         <PlayPauseControl
@@ -623,116 +731,272 @@ function RoundaboutDiagram() {
             setResetCount((c) => c + 1);
             pb.setPlaying(true);
           }}
-          label="roundabout animation"
+          label="roundabout scenario animation"
         />
       }
       controls={
         <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ["right", "1st Exit (Right)"],
-              ["straight", "2nd Exit (Straight)"],
-              ["left", "3rd Exit (Left)"],
-            ] as const
-          ).map(([id, text]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setExit(id);
-                setResetCount((c) => c + 1);
-                pb.setPlaying(true);
-              }}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                exit === id ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-              }`}
-            >
-              {text}
-            </button>
-          ))}
+          {(Object.keys(meta) as RoundaboutCase[]).map((id) => {
+            const item = meta[id];
+            const on = scenario === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setScenario(id);
+                  setResetCount((c) => c + 1);
+                  pb.setPlaying(true);
+                }}
+                aria-pressed={on}
+                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  on
+                    ? item.isEdge
+                      ? "bg-amber-500 text-slate-950 font-semibold shadow-sm"
+                      : "bg-blue text-white shadow-sm"
+                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
       }
-      footer={paths.caption}
+      progressBar={<SceneProgressBar clock={clock} />}
+      footer={cur.caption}
     >
-      <svg viewBox="0 0 360 220" className="w-full h-auto block" role="img" aria-label={`Roundabout ${exit} exit diagram`}>
+      <svg viewBox="0 0 360 232" className="w-full h-auto block" role="img" aria-label={`Roundabout scenario: ${cur.label}`}>
         <ArrowMarkers idPrefix={uid} />
-        <rect x="0" y="0" width="360" height="220" rx="8" fill="#0F172A" />
+        <rect x="0" y="0" width="360" height="232" rx="8" fill="#0F172A" />
 
         {/* Approach legs */}
-        <rect x="148" y="0" width="64" height="220" fill="#1E293B" />
-        <rect x="0" y="78" width="360" height="64" fill="#1E293B" />
+        <rect x="148" y="0" width="64" height="232" fill="#1E293B" />
+        <rect x="0" y="82" width="360" height="64" fill="#1E293B" />
 
-        {/* Outer circular asphalt */}
-        <circle cx="180" cy="110" r="68" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
-        <circle cx="180" cy="110" r="48" fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeDasharray="6 6" />
+        {/* Outer circular asphalt & inner dashed lane divider */}
+        <circle cx="180" cy="114" r="68" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+        <circle cx="180" cy="114" r="47" fill="none" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="6 6" />
 
         {/* Central island */}
-        <circle cx="180" cy="110" r="26" fill="#15803D" stroke="#CBD5E1" strokeWidth="3" />
-        <text x="180" y="108" textAnchor="middle" fill="#FFFFFF" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+        <circle cx="180" cy="114" r="25" fill="#15803D" stroke="#CBD5E1" strokeWidth="2.8" />
+        <text x="180" y="112" textAnchor="middle" fill="#FFFFFF" fontSize="7.8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           CCW
         </text>
-        <text x="180" y="119" textAnchor="middle" fill="#DCFCE7" fontSize="7.5" fontFamily="JetBrains Mono, monospace">
+        <text x="180" y="122" textAnchor="middle" fill="#DCFCE7" fontSize="7" fontFamily="JetBrains Mono, monospace">
           YIELD IN
         </text>
 
-        {/* Median islands + Crosswalks */}
-        <line x1="180" y1="176" x2="180" y2="220" stroke="#FACC15" strokeWidth="2.5" />
-        <line x1="180" y1="0" x2="180" y2="44" stroke="#FACC15" strokeWidth="2.5" />
-        <line x1="0" y1="110" x2="114" y2="110" stroke="#FACC15" strokeWidth="2.5" />
-        <line x1="246" y1="110" x2="360" y2="110" stroke="#FACC15" strokeWidth="2.5" />
+        {/* Median yellow lines */}
+        <line x1="180" y1="182" x2="180" y2="232" stroke="#FACC15" strokeWidth="2.4" />
+        <line x1="180" y1="0" x2="180" y2="46" stroke="#FACC15" strokeWidth="2.4" />
+        <line x1="0" y1="114" x2="112" y2="114" stroke="#FACC15" strokeWidth="2.4" />
+        <line x1="248" y1="114" x2="360" y2="114" stroke="#FACC15" strokeWidth="2.4" />
 
-        <g stroke="#E2E8F0" strokeWidth="2" strokeDasharray="3 3" opacity="0.7">
-          <line x1="152" y1="184" x2="208" y2="184" />
-          <line x1="152" y1="36" x2="208" y2="36" />
-          <line x1="104" y1="82" x2="104" y2="138" />
-          <line x1="256" y1="82" x2="256" y2="138" />
+        {/* Crosswalks on all 4 legs */}
+        <g stroke="#E2E8F0" strokeWidth="2.2" strokeDasharray="3 3" opacity="0.68">
+          <line x1="152" y1="194" x2="208" y2="194" />
+          <line x1="152" y1="34" x2="208" y2="34" />
+          <line x1="100" y1="86" x2="100" y2="142" />
+          <line x1="260" y1="86" x2="260" y2="142" />
         </g>
 
-        {/* Yield shark's-teeth triangles pointing DOWN toward approaching drivers */}
-        <polygon points="184,168 190,168 187,174" fill="#F8FAFC" />
-        <polygon points="196,168 202,168 199,174" fill="#F8FAFC" />
+        {/* Highlight North exit crosswalk during Pedestrian edge case */}
+        {scenario === "ped" && (
+          <rect
+            x="150"
+            y="28"
+            width="60"
+            height="12"
+            rx="3"
+            fill="#F59E0B"
+            opacity="0.28"
+            stroke="#FBBF24"
+            strokeWidth="1.2"
+            className="anim-pulse"
+          />
+        )}
 
-        {/* Flowing trajectory */}
+        {/* Yield shark's-teeth triangles pointing DOWN toward South entry */}
+        <polygon points="184,178 190,178 187,184" fill="#F8FAFC" />
+        <polygon points="194,178 200,178 197,184" fill="#F8FAFC" />
+        <polygon points="203,178 209,178 206,184" fill="#F8FAFC" />
+
+        {/* Highlight yield barrier in Both-Lanes case */}
+        {scenario === "bothlanes" && (
+          <line x1="182" y1="180" x2="210" y2="180" stroke="#FACC15" strokeWidth="2.4" className="anim-pulse" />
+        )}
+
+        {/* No-swerve warning marker in Missed Exit case */}
+        {scenario === "missed" && (
+          <g>
+            <line x1="118" y1="92" x2="132" y2="106" stroke="#EF4444" strokeWidth="2.8" strokeLinecap="round" />
+            <line x1="132" y1="92" x2="118" y2="106" stroke="#EF4444" strokeWidth="2.8" strokeLinecap="round" />
+            <rect x="8" y="48" width="96" height="20" rx="4" fill="#450A0A" stroke="#EF4444" strokeWidth="1" />
+            <text x="56" y="61" textAnchor="middle" fill="#FCA5A5" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ✕ NO LANE SWERVE
+            </text>
+          </g>
+        )}
+
+        {/* Don't-stop-inside warning in Emergency case */}
+        {scenario === "emergency" && (
+          <g>
+            <rect x="8" y="16" width="126" height="22" rx="4" fill="#450A0A" stroke="#EF4444" strokeWidth="1" />
+            <text x="71" y="30" textAnchor="middle" fill="#FCA5A5" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ✕ DON’T STOP IN CIRCLE
+            </text>
+            <rect x="224" y="14" width="124" height="22" rx="4" fill="#052E16" stroke="#22C55E" strokeWidth="1" />
+            <text x="286" y="28" textAnchor="middle" fill="#86EFAC" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ✓ PULL RIGHT PAST EXIT
+            </text>
+          </g>
+        )}
+
+        {/* Guide trajectory */}
         <path
-          d={paths.d}
+          d={cur.guidePath}
           fill="none"
-          stroke="#38BDF8"
-          strokeWidth="3"
-          strokeDasharray="8 5"
+          stroke={scenario === "missed" ? "#38BDF8" : "#38BDF8"}
+          strokeWidth="2.8"
+          strokeDasharray="7 5"
           strokeLinecap="round"
           className="anim-dash"
           markerEnd={`url(#${uid}-blue)`}
         />
 
-        {/* Live circulating priority car */}
-        <MotionPathCar
-          pathD={circPath}
-          durationMs={6200}
-          active={pb.active}
-          phase={0.62}
-          holdStart={0}
-          holdEnd={0}
-        >
-          <CarSprite scale={0.76} tone="other" />
-        </MotionPathCar>
+        {/* === ACTORS PER SCENARIO === */}
 
-        {/* Live Ego car gliding smoothly through the chosen exit */}
-        <MotionPathCar
-          pathD={paths.d}
-          durationMs={paths.duration}
-          active={pb.active}
-          phase={0.05}
-          holdStart={0.06}
-          holdEnd={0.14}
-          resetKey={`${exit}-${resetCount}`}
-        >
-          <CarSprite scale={0.84} tone="ego" signal="right" />
-        </MotionPathCar>
+        {/* 1, 2, 3: Core Exits (Right / Straight / Left) */}
+        {(scenario === "right" || scenario === "straight" || scenario === "left") && (
+          <>
+            <SceneActor clock={clock} pathD={bgInnerCirc} startAt={0.04} endAt={0.92} fadeEdges>
+              <CarSprite scale={0.72} tone="other" />
+            </SceneActor>
+            <SceneActor clock={clock} pathD={cur.guidePath} startAt={0.06} endAt={0.9}>
+              <CarSprite scale={0.8} tone="ego" signal="right" />
+            </SceneActor>
+          </>
+        )}
 
-        {/* Entry badge */}
-        <rect x="228" y="182" width="118" height="24" rx="5" fill="#1E293B" stroke="#38BDF8" strokeWidth="1" />
-        <text x="287" y="197" textAnchor="middle" fill="#38BDF8" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          USE {paths.laneBadge}
+        {/* 4. Edge: Yield to BOTH circulating lanes */}
+        {scenario === "bothlanes" && (
+          <>
+            {/* Inner circulating car */}
+            <SceneActor
+              clock={clock}
+              pathD="M143 114 A37 37 0 0 0 217 114 A37 37 0 0 0 180 77"
+              startAt={0.04}
+              endAt={0.54}
+              fadeEdges
+            >
+              <CarSprite scale={0.74} tone="other" />
+            </SceneActor>
+            {/* Outer circulating car exiting East */}
+            <SceneActor
+              clock={clock}
+              pathD="M123 114 A57 57 0 0 0 237 114 Q237 134 342 134"
+              startAt={0.08}
+              endAt={0.52}
+              fadeEdges
+            >
+              <CarSprite scale={0.74} tone="other" signal="right" />
+            </SceneActor>
+            {/* Ego approaches, HOLDS at yield line (0.14..0.54), then goes once BOTH clear! */}
+            <SceneActor
+              clock={clock}
+              pathD={cur.guidePath}
+              segments={[
+                { t0: 0.0, t1: 0.14, u0: 0.0, u1: 0.14 },
+                { t0: 0.14, t1: 0.54, u0: 0.14, u1: 0.14 },
+                { t0: 0.54, t1: 0.94, u0: 0.14, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" signal="right" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* 5. Edge: Missed Exit -> Loop 360° calmly */}
+        {scenario === "missed" && (
+          <>
+            {/* Outer lane car blocking illegal cut-across at West exit */}
+            <SceneActor
+              clock={clock}
+              pathD="M237 114 A57 57 0 0 0 123 114 A57 57 0 0 0 180 171"
+              startAt={0.08}
+              endAt={0.56}
+              fadeEdges
+            >
+              <CarSprite scale={0.74} tone="other" />
+            </SceneActor>
+            {/* Ego calmly loops 360° inside inner lane & exits on 2nd pass */}
+            <SceneActor clock={clock} pathD={cur.guidePath} startAt={0.04} endAt={0.94}>
+              <CarSprite scale={0.8} tone="ego" signal="right" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* 6. Edge: Pedestrian crossing at exit crosswalk */}
+        {scenario === "ped" && (
+          <>
+            {/* Pedestrian walking west -> east across North exit crosswalk */}
+            <SceneActor
+              clock={clock}
+              pathD="M148 34 H216"
+              startAt={0.1}
+              endAt={0.58}
+              fixedAngle={0}
+              fadeEdges
+            >
+              <PedestrianSprite />
+            </SceneActor>
+            {/* Ego approaches exit, HOLDS before crosswalk (0.36..0.60), then finishes exit */}
+            <SceneActor
+              clock={clock}
+              pathD={cur.guidePath}
+              segments={[
+                { t0: 0.04, t1: 0.36, u0: 0.0, u1: 0.78 },
+                { t0: 0.36, t1: 0.62, u0: 0.78, u1: 0.78 },
+                { t0: 0.62, t1: 0.94, u0: 0.78, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" signal="right" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* 7. Edge: Emergency Vehicle approaching while Ego is inside circle */}
+        {scenario === "emergency" && (
+          <>
+            {/* Ego already inside circle: exits North first, THEN pulls right to curb and stops! */}
+            <SceneActor
+              clock={clock}
+              pathD="M217 114 C217 86 204 72 204 52 V34 Q204 22 209 16"
+              segments={[
+                { t0: 0.02, t1: 0.46, u0: 0.0, u1: 1.0 },
+                { t0: 0.46, t1: 0.96, u0: 1.0, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.78} tone="ego" signal="right" />
+            </SceneActor>
+            {/* Flashing Emergency vehicle sweeps cleanly through circle & passes Ego on North leg */}
+            <SceneActor
+              clock={clock}
+              pathD="M190 222 V164 C190 152 217 142 217 114 C217 86 190 74 190 52 V8"
+              startAt={0.18}
+              endAt={0.92}
+              fadeEdges
+            >
+              <CarSprite scale={0.8} tone="emergency" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* Bottom-right status badge */}
+        <rect x="218" y="200" width="136" height="24" rx="5" fill="#0F172A" stroke={cur.badgeTone} strokeWidth="1" />
+        <text x="286" y="215" textAnchor="middle" fill={cur.badgeTone} fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          {cur.badge}
         </text>
       </svg>
     </DiagramShell>
@@ -2413,6 +2677,516 @@ function SteeringDiagram() {
   );
 }
 
+// ==================== 25. ANIMATED MULTI-CASE ALL-WAY STOP (6 SCENARIOS + EDGE CASES) ====================
+type AllWayCase = "first" | "tie" | "facing" | "fourway" | "ped" | "dark";
+
+function AllWayStopDiagram() {
+  const uid = useId().replace(/:/g, "");
+  const [scenario, setScenario] = useState<AllWayCase>("first");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const meta: Record<
+    AllWayCase,
+    {
+      label: string;
+      isEdge?: boolean;
+      duration: number;
+      badge: string;
+      badgeTone: string;
+      caption: string;
+    }
+  > = {
+    first: {
+      label: "1st-to-Stop",
+      duration: 6600,
+      badge: "1ST STOPPED GOES 1ST",
+      badgeTone: "#4ADE80",
+      caption: "Sequential Arrival: West car completes its stop 1st → crosses first. You (South) stopped 2nd → cross 2nd. North car stopped 3rd → goes last.",
+    },
+    tie: {
+      label: "2-Car Tie (Right)",
+      duration: 5800,
+      badge: "TIE → YIELD TO RIGHT",
+      badgeTone: "#FACC15",
+      caption: "Simultaneous Arrival (Tie): You (South) and the East car stop at the exact same instant. Yield to the driver on your RIGHT, then proceed.",
+    },
+    facing: {
+      label: "Facing · Left Yields",
+      duration: 6000,
+      badge: "STRAIGHT > LEFT TURN",
+      badgeTone: "#38BDF8",
+      caption: "Facing Cars (Tie): Both arrive simultaneously — the oncoming straight car goes 1st while you hold with STRAIGHT front wheels, then turn left 2nd.",
+    },
+    fourway: {
+      label: "Edge: 4-Way Tie",
+      isEdge: true,
+      duration: 7400,
+      badge: "4-WAY TIE · EYE CONTACT",
+      badgeTone: "#FACC15",
+      caption: "Edge Case — 4-Way Deadlock: All 4 cars arrive simultaneously. Make eye contact, inch gently forward to establish intent (or hold if another commits), then clear one by one.",
+    },
+    ped: {
+      label: "Edge: Pedestrian",
+      isEdge: true,
+      duration: 6200,
+      badge: "PEDESTRIAN GOES FIRST",
+      badgeTone: "#F87171",
+      caption: "Edge Case — Pedestrian in Crosswalk: Even when you stopped 1st among cars, a pedestrian in a marked or unmarked crosswalk ALWAYS has top priority.",
+    },
+    dark: {
+      label: "Edge: Power Out",
+      isEdge: true,
+      duration: 6000,
+      badge: "DARK LIGHT = ALL-WAY",
+      badgeTone: "#F87171",
+      caption: "Edge Case — Dark Traffic Lights: During a Nova Scotia storm outage, dead signals legally become an ALL-WAY STOP. Come to a full stop and follow normal tie rules.",
+    },
+  };
+
+  const cur = meta[scenario];
+  const clock = useSceneClock(pb.active, cur.duration, `${scenario}-${resetCount}`);
+
+  // Standard stop-line & cross-through paths (center = 180, 118)
+  // Southbound lane x=162 | Northbound lane x=198 | Westbound lane y=100 | Eastbound lane y=136
+  // Stop positions: South (198,184) | North (162,52) | East (246,100) | West (114,136)
+  const southStraight = "M198 222 V14";
+  const southLeft = "M198 222 V130 Q198 100 162 100 H22";
+  const southRight = "M198 222 V158 Q198 136 222 136 H338";
+  const northStraight = "M162 14 V222";
+  const eastStraight = "M338 100 H22";
+  const westStraight = "M22 136 H338";
+
+  // Helper badge pill inside SVG
+  const OrderTag = ({
+    x,
+    y,
+    text,
+    bg,
+    fg = "#FFFFFF",
+  }: {
+    x: number;
+    y: number;
+    text: string;
+    bg: string;
+    fg?: string;
+  }) => (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="-26" y="-9" width="52" height="18" rx="4" fill={bg} opacity="0.95" />
+      <text
+        x="0"
+        y="3"
+        textAnchor="middle"
+        fill={fg}
+        fontSize="7.6"
+        fontWeight="700"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        {text}
+      </text>
+    </g>
+  );
+
+  return (
+    <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="All-Way Stops · Turn Order & Edge Cases"
+      interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="all-way stop scenario animation"
+        />
+      }
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(meta) as AllWayCase[]).map((id) => {
+            const item = meta[id];
+            const on = scenario === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setScenario(id);
+                  setResetCount((c) => c + 1);
+                  pb.setPlaying(true);
+                }}
+                aria-pressed={on}
+                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  on
+                    ? item.isEdge
+                      ? "bg-amber-500 text-slate-950 font-semibold shadow-sm"
+                      : "bg-blue text-white shadow-sm"
+                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      }
+      progressBar={<SceneProgressBar clock={clock} />}
+      footer={cur.caption}
+    >
+      <svg viewBox="0 0 360 236" className="w-full h-auto block" role="img" aria-label={`All-way stop scenario: ${cur.label}`}>
+        <ArrowMarkers idPrefix={uid} />
+        <rect x="0" y="0" width="360" height="236" rx="8" fill="#0F172A" />
+
+        {/* Roads */}
+        <rect x="144" y="0" width="72" height="236" fill="#1E293B" />
+        <rect x="0" y="82" width="360" height="72" fill="#1E293B" />
+
+        {/* Yellow centre lines */}
+        <line x1="180" y1="0" x2="180" y2="72" stroke="#FACC15" strokeWidth="2.2" />
+        <line x1="180" y1="164" x2="180" y2="236" stroke="#FACC15" strokeWidth="2.2" />
+        <line x1="0" y1="118" x2="134" y2="118" stroke="#FACC15" strokeWidth="2.2" />
+        <line x1="226" y1="118" x2="360" y2="118" stroke="#FACC15" strokeWidth="2.2" />
+
+        {/* Crosswalk stripes on all 4 legs */}
+        <g stroke="#E2E8F0" strokeWidth="2" strokeDasharray="3 3" opacity="0.55">
+          <line x1="146" y1="158" x2="214" y2="158" />
+          <line x1="146" y1="78" x2="214" y2="78" />
+          <line x1="220" y1="84" x2="220" y2="152" />
+          <line x1="140" y1="84" x2="140" y2="152" />
+        </g>
+
+        {/* Highlight East crosswalk in Pedestrian edge case */}
+        {scenario === "ped" && (
+          <rect
+            x="215"
+            y="84"
+            width="11"
+            height="68"
+            rx="2.5"
+            fill="#F59E0B"
+            opacity="0.32"
+            stroke="#FBBF24"
+            strokeWidth="1.2"
+            className="anim-pulse"
+          />
+        )}
+
+        {/* Crisp white stop lines */}
+        <line x1="182" y1="164" x2="214" y2="164" stroke="#F8FAFC" strokeWidth="3" />
+        <line x1="146" y1="72" x2="178" y2="72" stroke="#F8FAFC" strokeWidth="3" />
+        <line x1="226" y1="84" x2="226" y2="116" stroke="#F8FAFC" strokeWidth="3" />
+        <line x1="134" y1="120" x2="134" y2="152" stroke="#F8FAFC" strokeWidth="3" />
+
+        {/* 4-Way STOP signs OR Dark Traffic Signals (Power Out edge case) */}
+        {scenario === "dark" ? (
+          <g>
+            {/* Dark overhead signal gantry across center */}
+            <line x1="132" y1="70" x2="228" y2="166" stroke="#475569" strokeWidth="1.4" strokeDasharray="3 3" />
+            <g transform="translate(180 118)">
+              <rect x="-18" y="-9" width="36" height="18" rx="4" fill="#020617" stroke="#64748B" strokeWidth="1.4" />
+              <circle cx="-10" cy="0" r="3.6" fill="#1E293B" stroke="#475569" strokeWidth="0.8" />
+              <circle cx="0" cy="0" r="3.6" fill="#1E293B" stroke="#475569" strokeWidth="0.8" />
+              <circle cx="10" cy="0" r="3.6" fill="#1E293B" stroke="#475569" strokeWidth="0.8" />
+            </g>
+            <rect x="8" y="14" width="124" height="22" rx="4" fill="#450A0A" stroke="#EF4444" strokeWidth="1" className="anim-pulse" />
+            <text x="70" y="28" textAnchor="middle" fill="#FCA5A5" fontSize="7.6" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ⚡ POWER OUT · DARK LIGHT
+            </text>
+          </g>
+        ) : (
+          <>
+            <MiniStopSign x={228} y={172} />
+            <MiniStopSign x={132} y={64} />
+            <MiniStopSign x={232} y={68} />
+            <MiniStopSign x={128} y={168} />
+          </>
+        )}
+
+        {/* === SCENARIO 1: FIRST-TO-STOP ORDER === */}
+        {scenario === "first" && (
+          <>
+            <OrderTag x={66} y={184} text="1ST · W" bg="#15803D" />
+            <OrderTag x={286} y={196} text="2ND · YOU" bg="#0B5ED7" />
+            <OrderTag x={72} y={42} text="3RD · N" bg="#B45309" />
+
+            {/* West car 1st: stop at x=114 (u=0.29), then cross */}
+            <SceneActor
+              clock={clock}
+              pathD={westStraight}
+              segments={[
+                { t0: 0.0, t1: 0.1, u0: 0.0, u1: 0.29 },
+                { t0: 0.1, t1: 0.19, u0: 0.29, u1: 0.29 },
+                { t0: 0.19, t1: 0.45, u0: 0.29, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.78} tone="other" />
+            </SceneActor>
+
+            {/* Ego South 2nd: stop at y=184 (u=0.18), wait until West clears, then cross */}
+            <SceneActor
+              clock={clock}
+              pathD={southStraight}
+              segments={[
+                { t0: 0.04, t1: 0.18, u0: 0.0, u1: 0.18 },
+                { t0: 0.18, t1: 0.44, u0: 0.18, u1: 0.18 },
+                { t0: 0.44, t1: 0.72, u0: 0.18, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" />
+            </SceneActor>
+
+            {/* North car 3rd: stop at y=52 (u=0.18), wait until Ego clears, then cross */}
+            <SceneActor
+              clock={clock}
+              pathD={northStraight}
+              segments={[
+                { t0: 0.08, t1: 0.24, u0: 0.0, u1: 0.18 },
+                { t0: 0.24, t1: 0.68, u0: 0.18, u1: 0.18 },
+                { t0: 0.68, t1: 0.96, u0: 0.18, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.78} tone="parked" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* === SCENARIO 2: 2-CAR TIE (YIELD TO RIGHT) === */}
+        {scenario === "tie" && (
+          <>
+            <path d="M244 100 H128" fill="none" stroke="#4ADE80" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+            <OrderTag x={294} y={44} text="1ST · RIGHT" bg="#15803D" />
+            <OrderTag x={286} y={196} text="2ND · YIELD" bg="#0B5ED7" />
+
+            {/* East car (on Ego's RIGHT) stops simultaneously, goes 1st */}
+            <SceneActor
+              clock={clock}
+              pathD={eastStraight}
+              segments={[
+                { t0: 0.0, t1: 0.16, u0: 0.0, u1: 0.29 },
+                { t0: 0.16, t1: 0.28, u0: 0.29, u1: 0.29 },
+                { t0: 0.28, t1: 0.6, u0: 0.29, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.8} tone="other" />
+            </SceneActor>
+
+            {/* Ego (South) stops simultaneously, yields to East, goes 2nd */}
+            <SceneActor
+              clock={clock}
+              pathD={southStraight}
+              segments={[
+                { t0: 0.0, t1: 0.16, u0: 0.0, u1: 0.18 },
+                { t0: 0.16, t1: 0.58, u0: 0.18, u1: 0.18 },
+                { t0: 0.58, t1: 0.94, u0: 0.18, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* === SCENARIO 3: FACING CARS — LEFT TURN YIELDS === */}
+        {scenario === "facing" && (
+          <>
+            <path d="M162 56 V176" fill="none" stroke="#4ADE80" strokeWidth="2.2" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-green)`} />
+            <path d="M198 176 V130 Q198 100 162 100 H88" fill="none" stroke="#38BDF8" strokeWidth="2.2" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+            <OrderTag x={72} y={42} text="1ST · STR" bg="#15803D" />
+            <OrderTag x={286} y={196} text="2ND · LEFT" bg="#0B5ED7" />
+
+            {/* Oncoming straight car goes 1st */}
+            <SceneActor
+              clock={clock}
+              pathD={northStraight}
+              segments={[
+                { t0: 0.0, t1: 0.16, u0: 0.0, u1: 0.18 },
+                { t0: 0.16, t1: 0.26, u0: 0.18, u1: 0.18 },
+                { t0: 0.26, t1: 0.58, u0: 0.18, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.78} tone="other" />
+            </SceneActor>
+
+            {/* Ego waits with STRAIGHT front wheels & left blinker, then turns left 2nd */}
+            <SceneActor
+              clock={clock}
+              pathD={southLeft}
+              segments={[
+                { t0: 0.0, t1: 0.16, u0: 0.0, u1: 0.14 },
+                { t0: 0.16, t1: 0.56, u0: 0.14, u1: 0.14 },
+                { t0: 0.56, t1: 0.94, u0: 0.14, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" signal="left" wheelAngle={0} showWheels />
+            </SceneActor>
+          </>
+        )}
+
+        {/* === SCENARIO 4: EDGE — 4-WAY SIMULTANEOUS DEADLOCK === */}
+        {scenario === "fourway" && (
+          <>
+            <OrderTag x={286} y={196} text="1ST · INCH" bg="#0B5ED7" />
+            <OrderTag x={294} y={44} text="2ND · E" bg="#15803D" />
+            <OrderTag x={72} y={42} text="3RD · N" bg="#B45309" />
+            <OrderTag x={66} y={184} text="4TH · W" bg="#475569" />
+
+            {/* Ego inches forward gently (0.20..0.28) to break tie, then goes 1st */}
+            <SceneActor
+              clock={clock}
+              pathD={southStraight}
+              segments={[
+                { t0: 0.0, t1: 0.12, u0: 0.0, u1: 0.18 },
+                { t0: 0.12, t1: 0.2, u0: 0.18, u1: 0.18 },
+                { t0: 0.2, t1: 0.27, u0: 0.18, u1: 0.23 },
+                { t0: 0.27, t1: 0.5, u0: 0.23, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.78} tone="ego" />
+            </SceneActor>
+
+            {/* East car goes 2nd */}
+            <SceneActor
+              clock={clock}
+              pathD={eastStraight}
+              segments={[
+                { t0: 0.0, t1: 0.12, u0: 0.0, u1: 0.29 },
+                { t0: 0.12, t1: 0.46, u0: 0.29, u1: 0.29 },
+                { t0: 0.46, t1: 0.68, u0: 0.29, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.76} tone="other" />
+            </SceneActor>
+
+            {/* North car goes 3rd */}
+            <SceneActor
+              clock={clock}
+              pathD={northStraight}
+              segments={[
+                { t0: 0.0, t1: 0.12, u0: 0.0, u1: 0.18 },
+                { t0: 0.12, t1: 0.64, u0: 0.18, u1: 0.18 },
+                { t0: 0.64, t1: 0.84, u0: 0.18, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.76} tone="parked" />
+            </SceneActor>
+
+            {/* West car goes 4th */}
+            <SceneActor
+              clock={clock}
+              pathD={westStraight}
+              segments={[
+                { t0: 0.0, t1: 0.12, u0: 0.0, u1: 0.29 },
+                { t0: 0.12, t1: 0.78, u0: 0.29, u1: 0.29 },
+                { t0: 0.78, t1: 0.98, u0: 0.29, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.76} tone="other" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* === SCENARIO 5: EDGE — PEDESTRIAN OVERRIDES VEHICLE ORDER === */}
+        {scenario === "ped" && (
+          <>
+            <path d="M198 176 V158 Q198 136 224 136 H312" fill="none" stroke="#38BDF8" strokeWidth="2.2" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+            <OrderTag x={294} y={44} text="1ST · PED" bg="#B45309" />
+            <OrderTag x={286} y={196} text="WAIT · YOU" bg="#0B5ED7" />
+
+            {/* Pedestrian walks South -> North across East crosswalk (priority #1!) */}
+            <SceneActor
+              clock={clock}
+              pathD="M220 156 V82"
+              startAt={0.08}
+              endAt={0.56}
+              fixedAngle={90}
+              fadeEdges
+            >
+              <PedestrianSprite />
+            </SceneActor>
+
+            {/* Ego stopped 1st among cars, MUST HOLD until pedestrian finishes crossing, then turns right */}
+            <SceneActor
+              clock={clock}
+              pathD={southRight}
+              segments={[
+                { t0: 0.0, t1: 0.14, u0: 0.0, u1: 0.18 },
+                { t0: 0.14, t1: 0.56, u0: 0.18, u1: 0.18 },
+                { t0: 0.56, t1: 0.9, u0: 0.18, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" signal="right" />
+            </SceneActor>
+
+            {/* West car stopped 2nd, waits politely behind stop line */}
+            <SceneActor
+              clock={clock}
+              pathD={westStraight}
+              segments={[
+                { t0: 0.06, t1: 0.2, u0: 0.0, u1: 0.29 },
+                { t0: 0.2, t1: 0.72, u0: 0.29, u1: 0.29 },
+                { t0: 0.72, t1: 0.98, u0: 0.29, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.76} tone="other" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* === SCENARIO 6: EDGE — DARK TRAFFIC LIGHTS (POWER OUTAGE) === */}
+        {scenario === "dark" && (
+          <>
+            <OrderTag x={294} y={44} text="1ST · STOP" bg="#15803D" />
+            <OrderTag x={286} y={196} text="2ND · STOP" bg="#0B5ED7" />
+
+            {/* East car comes to FULL STOP at dark light, proceeds 1st */}
+            <SceneActor
+              clock={clock}
+              pathD={eastStraight}
+              segments={[
+                { t0: 0.0, t1: 0.18, u0: 0.0, u1: 0.29 },
+                { t0: 0.18, t1: 0.3, u0: 0.29, u1: 0.29 },
+                { t0: 0.3, t1: 0.62, u0: 0.29, u1: 1.0 },
+              ]}
+              fadeEdges
+            >
+              <CarSprite scale={0.8} tone="other" />
+            </SceneActor>
+
+            {/* Ego comes to FULL STOP at dark light, proceeds 2nd */}
+            <SceneActor
+              clock={clock}
+              pathD={southStraight}
+              segments={[
+                { t0: 0.02, t1: 0.18, u0: 0.0, u1: 0.18 },
+                { t0: 0.18, t1: 0.58, u0: 0.18, u1: 0.18 },
+                { t0: 0.58, t1: 0.94, u0: 0.18, u1: 1.0 },
+              ]}
+            >
+              <CarSprite scale={0.8} tone="ego" />
+            </SceneActor>
+          </>
+        )}
+
+        {/* Bottom-left status badge (strictly clear of road x=144..216) */}
+        <rect x="8" y="206" width="130" height="22" rx="5" fill="#0F172A" stroke={cur.badgeTone} strokeWidth="1" />
+        <text x="73" y="220" textAnchor="middle" fill={cur.badgeTone} fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          {cur.badge}
+        </text>
+      </svg>
+    </DiagramShell>
+  );
+}
+
 // ==================== MASTER VISUAL ROUTER ====================
 export function VisualBlock({ kind }: { kind: Visual }) {
   switch (kind) {
@@ -2452,6 +3226,8 @@ export function VisualBlock({ kind }: { kind: Visual }) {
       return <BlindSpotDiagram />;
     case "row":
       return <RightOfWayDiagram />;
+    case "allway":
+      return <AllWayStopDiagram />;
     case "cyclist":
       return <CyclistPassDiagram />;
     case "moveover":

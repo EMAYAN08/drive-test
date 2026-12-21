@@ -30,6 +30,7 @@ export type Visual =
   | "speeds"
   | "blindspot"
   | "row"
+  | "allway"
   | "cyclist"
   | "moveover"
   | "highbeam"
@@ -207,16 +208,16 @@ export const cards: Card[] = [
   // ================= MOVES & MANEUVERS =================
   {
     id: "round",
-    title: "Roundabouts & rotaries",
-    level: "essential",
+    title: "Roundabouts & rotaries (all exits + edge cases)",
+    level: "critical",
     cat: "moves",
-    lede: "Traffic already circulating inside the roundabout always has the right-of-way. Travel counter-clockwise, never stop inside, and always signal right to exit.",
+    lede: "Traffic already circulating inside the roundabout always has right-of-way. Travel counter-clockwise, yield to BOTH lanes on multi-lane circles, never stop inside, and always signal right to exit.",
     bullets: [
-      "Slow early to 30–40 km/h and read overhead/pavement lane arrows BEFORE entering.",
-      "Right turn (1st exit): use the right lane, signal right on approach and exit.",
-      "Straight (2nd exit): use the lane arrows indicate (usually right or left lane on 2-lane roundabouts); signal right as you pass the exit before yours.",
-      "Left turn (3rd exit): use the inner/left lane, stay inside until past the 2nd exit, signal right, shoulder-check, and exit smoothly.",
-      "Yield to pedestrians at both the entry and exit crosswalks.",
+      "Slow early to 30–40 km/h and pick your lane from overhead/pavement arrows BEFORE entering — never change lanes inside.",
+      "1st exit (right): right lane, signal right on approach. 2nd exit (straight): follow lane arrows, signal right past 1st exit. 3rd exit (left): inner/left lane, signal right past 2nd exit + shoulder-check.",
+      "Edge — Missed exit: NEVER brake or swerve across a lane. Calmly loop 360° around the inner lane and exit on the next pass.",
+      "Edge — Pedestrians: yield at BOTH entry and exit crosswalks; watch for walkers stepping out as you steer off the circle.",
+      "Edge — Emergency vehicle: if already inside the circle, do NOT stop inside — take your exit first, then pull right and stop past the exit.",
     ],
     visual: "roundabout",
     source: "handbook",
@@ -388,18 +389,34 @@ export const cards: Card[] = [
   // ================= RULES & RIGHT OF WAY =================
   {
     id: "row",
-    title: "Right-of-way: uncontrolled, T-junctions & all-way stops",
+    title: "Right-of-way: uncontrolled, T-junctions & left turns",
     level: "critical",
     cat: "rules",
-    lede: "When signs aren’t present — or when traffic lights go dark — right-of-way follows strict predictable rules.",
+    lede: "When signs aren’t present, right-of-way follows strict predictable rules — never wave another driver across a lane.",
     bullets: [
       "Uncontrolled intersection: slow down and yield to the vehicle arriving from your RIGHT.",
       "T-intersection: vehicles on the terminating road yield to all through-road traffic.",
-      "All-way stop: first to make a full stop goes first; simultaneous arrival yields to the driver on the RIGHT.",
-      "Left turns: yield to all oncoming traffic close enough to be a hazard and all crosswalk pedestrians; keep wheels straight while waiting.",
-      "Dark traffic signals: treat the intersection as an all-way stop.",
+      "Left turns: yield to all oncoming traffic close enough to be a hazard and all crosswalk pedestrians; keep front wheels straight while waiting.",
+      "Exiting a driveway, alley, or parking lot: come to a full stop before the sidewalk and yield to all pedestrians and roadway traffic.",
     ],
     visual: "row",
+    source: "handbook",
+  },
+  {
+    id: "allwaystop",
+    title: "All-way stops: turn order & tricky edge cases",
+    level: "critical",
+    cat: "rules",
+    lede: "Come to a complete stop behind the white line or crosswalk, scan all four approaches, and move in strict predictable order.",
+    bullets: [
+      "Sequential arrival: first vehicle to reach a full stop goes first. Rolling stops fail the Class 5 road test.",
+      "Simultaneous tie (2 cars): the driver on the left yields to the driver on the RIGHT.",
+      "Facing cars arriving together: straight-through and right-turning vehicles go before a left-turning vehicle crossing their path.",
+      "Edge — 4-way simultaneous deadlock: make eye contact, inch forward gently to show intent (or hold if another commits first), and clear calmly one by one.",
+      "Edge — Pedestrians: a walker in a marked or unmarked crosswalk ALWAYS overrides vehicle turn order.",
+      "Edge — Dark traffic lights (power out): treat the entire intersection as an all-way stop.",
+    ],
+    visual: "allway",
     source: "handbook",
   },
   {
