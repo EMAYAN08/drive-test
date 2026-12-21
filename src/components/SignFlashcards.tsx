@@ -85,10 +85,10 @@ export function SignFlashcards({
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 filter === f.id
-                  ? "bg-ink text-white"
-                  : "bg-surface text-body hover:bg-line"
+                  ? "bg-ink text-card"
+                  : "bg-surface text-body hover:bg-line hover:text-ink"
               }`}
             >
               {f.label}
@@ -128,7 +128,7 @@ export function SignFlashcards({
           <button
             type="button"
             onClick={() => setFilter("all")}
-            className="rounded-xl bg-blue text-white font-semibold px-4 py-2 text-sm hover:bg-blue-hover transition"
+            className="rounded-xl bg-blue-btn text-white font-semibold px-4 py-2 text-sm hover:bg-blue-hover transition"
           >
             Browse Full 48-Sign Deck
           </button>
@@ -211,7 +211,7 @@ export function SignFlashcards({
                   onMarkReview(current.id);
                   advance();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-caution/30 bg-caution-soft hover:bg-amber-100 text-caution font-semibold px-4 py-2.5 text-sm transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-caution/35 bg-caution-soft hover:brightness-95 dark:hover:brightness-110 text-caution font-semibold px-4 py-2.5 text-sm transition"
               >
                 <RotateCcw className="w-4 h-4" /> Review Again
               </button>
@@ -225,7 +225,7 @@ export function SignFlashcards({
                     advance();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald hover:bg-green-800 text-white font-semibold px-4 py-2.5 text-sm transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-btn hover:opacity-90 text-white font-semibold px-4 py-2.5 text-sm transition"
               >
                 <CheckCircle2 className="w-4 h-4" /> Mastered
               </button>

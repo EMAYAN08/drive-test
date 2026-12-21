@@ -236,7 +236,7 @@ function DiagramShell({
   return (
     <div
       ref={containerRef}
-      className={`rounded-xl border border-line bg-deep text-slate-100 overflow-hidden shadow-sm ${paused ? "anim-paused" : ""}`}
+      className={`rounded-xl border border-line dark:border-slate-700/80 bg-deep text-slate-100 overflow-hidden shadow-sm ${paused ? "anim-paused" : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-950/70 border-b border-slate-800">
         <span className="font-mono text-[11px] uppercase tracking-wider text-slate-300">{label}</span>
@@ -357,7 +357,7 @@ function HillDiagram() {
               }}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                 mode === id
-                  ? "bg-blue text-white shadow-sm"
+                  ? "bg-blue-btn text-white shadow-sm"
                   : "bg-slate-800 text-slate-300 hover:bg-slate-700"
               }`}
             >
@@ -532,7 +532,7 @@ function ParallelDiagram() {
                   pb.setPlaying(false);
                 }}
                 className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
-                  step === n ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  step === n ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
               >
                 Step {n}
@@ -753,7 +753,7 @@ function RoundaboutDiagram() {
                   on
                     ? item.isEdge
                       ? "bg-amber-500 text-slate-950 font-semibold shadow-sm"
-                      : "bg-blue text-white shadow-sm"
+                      : "bg-blue-btn text-white shadow-sm"
                     : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
               >
@@ -1424,7 +1424,7 @@ function DistanceDiagram() {
                 pb.setPlaying(false);
               }}
               className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                surface === id ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                surface === id ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
               }`}
             >
               {text}
@@ -1908,13 +1908,13 @@ function ParkCompareDiagram() {
 // ==================== 16. NOVA SCOTIA SPEED PLATES ====================
 function SpeedDiagram() {
   const plates = [
-    { val: "30", label: "School Zone", sub: "Kids within 30 m", bg: "bg-white text-ink border-ink" },
-    { val: "40", label: "Halifax Local", sub: "Posted calm streets", bg: "bg-white text-ink border-ink" },
-    { val: "50", label: "Urban Default", sub: "Unposted / School >50", bg: "bg-white text-ink border-ink" },
-    { val: "60", label: "Move Over", sub: "Flashing emergency", bg: "bg-white text-ink border-ink" },
-    { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-ink border-ink" },
-    { val: "100", label: "100-Series", sub: "100–110 km/h posted", bg: "bg-white text-ink border-ink" },
-    { val: "60", label: "Work Zone", sub: "Orange · fines 2×", bg: "bg-[#F97316] text-ink border-ink" },
+    { val: "30", label: "School Zone", sub: "Kids within 30 m", bg: "bg-white text-slate-950 border-slate-900" },
+    { val: "40", label: "Halifax Local", sub: "Posted calm streets", bg: "bg-white text-slate-950 border-slate-900" },
+    { val: "50", label: "Urban Default", sub: "Unposted / School >50", bg: "bg-white text-slate-950 border-slate-900" },
+    { val: "60", label: "Move Over", sub: "Flashing emergency", bg: "bg-white text-slate-950 border-slate-900" },
+    { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-slate-950 border-slate-900" },
+    { val: "100", label: "100-Series", sub: "100–110 km/h posted", bg: "bg-white text-slate-950 border-slate-900" },
+    { val: "60", label: "Work Zone", sub: "Orange · fines 2×", bg: "bg-[#F97316] text-slate-950 border-slate-900" },
   ];
 
   return (
@@ -1995,7 +1995,7 @@ function BlindSpotDiagram() {
                 pb.setPlaying(false);
               }}
               className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
-                step === n ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                step === n ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
               }`}
             >
               {label}
@@ -2326,7 +2326,7 @@ function HighBeamDiagram() {
               pb.setPlaying(false);
             }}
             className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-              dimmed ? "bg-blue text-white font-semibold" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              dimmed ? "bg-blue-btn text-white font-semibold" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
             }`}
           >
             Dimmed Low Beams (≤150m / ≤60m)
@@ -2446,7 +2446,7 @@ function ThreePointTurnDiagram() {
                 pb.setPlaying(true);
               }}
               className={`rounded-lg px-2.5 py-1 text-xs font-mono font-semibold transition ${
-                step === n ? "bg-blue text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                step === n ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
               }`}
             >
               {label}
@@ -2823,7 +2823,7 @@ function AllWayStopDiagram() {
                   on
                     ? item.isEdge
                       ? "bg-amber-500 text-slate-950 font-semibold shadow-sm"
-                      : "bg-blue text-white shadow-sm"
+                      : "bg-blue-btn text-white shadow-sm"
                     : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
               >

@@ -9,8 +9,10 @@ import {
   GraduationCap,
   Hash,
   Layers,
+  Moon,
   Search,
   Signpost,
+  Sun,
   X,
 } from "lucide-react";
 import {
@@ -39,7 +41,22 @@ const STORAGE_KEYS = {
   mastered: "ns_drive_mastered_signs_v2",
   checklist: "ns_drive_checklist_v2",
   scores: "ns_drive_exam_scores_v2",
+  theme: "ns_drive_theme",
 };
+
+type ThemeMode = "light" | "dark";
+
+function getInitialTheme(): ThemeMode {
+  if (typeof window === "undefined") return "light";
+  if (document.documentElement.classList.contains("dark")) return "dark";
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEYS.theme);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {
+    /* ignore */
+  }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -65,16 +82,17 @@ const sourceLabel: Record<Card["source"], string> = {
 };
 
 const SHAPE_DECODER = [
-  { shape: "Octagon", color: "Red", meaning: "Complete Stop", bg: "bg-critical text-white" },
-  { shape: "Inverted Triangle", color: "Red/White", meaning: "Yield Right-of-Way", bg: "bg-white text-critical border border-critical" },
-  { shape: "Pentagon", color: "Fluorescent Y-G", meaning: "School Area (30 km/h)", bg: "bg-[#C7EA1F] text-ink" },
-  { shape: "Square / Vertical", color: "White/Black/Red", meaning: "Regulatory Law / Limit", bg: "bg-white text-ink border border-ink" },
-  { shape: "Diamond", color: "Yellow", meaning: "Road / Hazard Warning", bg: "bg-[#FACC15] text-ink" },
-  { shape: "Diamond / Plate", color: "Orange", meaning: "Temporary Work Zone", bg: "bg-[#F97316] text-ink" },
-  { shape: "Rectangle", color: "Green / Blue", meaning: "Highway Guide / Services", bg: "bg-emerald text-white" },
+  { shape: "Octagon", color: "Red", meaning: "Complete Stop", bg: "bg-[#DC2626] text-white" },
+  { shape: "Inverted Triangle", color: "Red/White", meaning: "Yield Right-of-Way", bg: "bg-white text-[#DC2626] border border-[#DC2626]" },
+  { shape: "Pentagon", color: "Fluorescent Y-G", meaning: "School Area (30 km/h)", bg: "bg-[#C7EA1F] text-slate-950" },
+  { shape: "Square / Vertical", color: "White/Black/Red", meaning: "Regulatory Law / Limit", bg: "bg-white text-slate-950 border border-slate-900" },
+  { shape: "Diamond", color: "Yellow", meaning: "Road / Hazard Warning", bg: "bg-[#FACC15] text-slate-950" },
+  { shape: "Diamond / Plate", color: "Orange", meaning: "Temporary Work Zone", bg: "bg-[#F97316] text-slate-950" },
+  { shape: "Rectangle", color: "Green / Blue", meaning: "Highway Guide / Services", bg: "bg-[#15803D] text-white" },
 ];
 
 export function GuideApp() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [tab, setTab] = useState<AppTab>("study");
   const [studyFilter, setStudyFilter] = useState<StudyFilterId>("all");
   const [studyQuery, setStudyQuery] = useState("");
@@ -97,6 +115,20 @@ export function GuideApp() {
   );
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const isDark = theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#090e1a" : "#eef2f6");
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.theme, theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
 
   useEffect(() => {
     try {
@@ -248,7 +280,7 @@ export function GuideApp() {
             }}
             className="flex items-center gap-2.5 text-left group shrink-0"
           >
-            <div className="w-8 h-8 rounded-lg bg-ink text-white flex items-center justify-center shadow-sm group-hover:bg-blue transition">
+            <div className="w-8 h-8 rounded-lg bg-ink text-card flex items-center justify-center shadow-sm group-hover:bg-blue-btn group-hover:text-white transition">
               <Compass className="w-4 h-4" />
             </div>
             <div>
@@ -284,32 +316,55 @@ export function GuideApp() {
             })}
           </nav>
 
-          {/* Saved Cards Shortcut */}
-          <button
-            type="button"
-            onClick={() => {
-              setTab("study");
-              setStudyFilter((prev) => (prev === "saved" ? "all" : "saved"));
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-mono font-semibold transition shrink-0 ${
-              tab === "study" && studyFilter === "saved"
-                ? "border-blue bg-blue text-white"
-                : "border-line bg-card text-ink hover:bg-surface"
-            }`}
-            title="View saved study cards"
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span>Saved</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] ${
-                tab === "study" && studyFilter === "saved"
-                  ? "bg-white/20 text-white"
-                  : "bg-surface text-ink"
-              }`}
+          {/* Right Actions: Theme Toggle + Saved Cards */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={theme === "dark"}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface px-2.5 sm:px-3 py-1.5 text-xs font-mono font-semibold text-ink transition"
             >
-              {savedIds.length}
-            </span>
-          </button>
+              {theme === "dark" ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-blue" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab("study");
+                setStudyFilter((prev) => (prev === "saved" ? "all" : "saved"));
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-mono font-semibold transition ${
+                tab === "study" && studyFilter === "saved"
+                  ? "border-blue-btn bg-blue-btn text-white"
+                  : "border-line bg-card text-ink hover:bg-surface"
+              }`}
+              title="View saved study cards"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>Saved</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                  tab === "study" && studyFilter === "saved"
+                    ? "bg-white/20 text-white"
+                    : "bg-surface text-ink"
+                }`}
+              >
+                {savedIds.length}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -328,7 +383,7 @@ export function GuideApp() {
               </h1>
 
               <p className="text-body text-base md:text-lg max-w-xl leading-relaxed">
-                A complete technical study atlas built directly from the 2026 NS Driver’s Handbook — pairing <strong>24 precision SVG maneuver diagrams</strong>, <strong>48 authentic Canadian road signs</strong>, and <strong>50 exam questions</strong>.
+                A complete technical study atlas built directly from the 2026 NS Driver’s Handbook — pairing <strong>25 animated SVG maneuver diagrams</strong>, <strong>48 authentic Canadian road signs</strong>, and <strong>50 exam questions</strong>.
               </p>
 
               {/* 4 Vitals Pills */}
@@ -353,7 +408,7 @@ export function GuideApp() {
                 <button
                   type="button"
                   onClick={() => switchTab("exam")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue hover:bg-blue-hover text-white font-semibold px-5 py-2.5 text-sm shadow-xs transition"
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-btn hover:bg-blue-hover text-white font-semibold px-5 py-2.5 text-sm shadow-xs transition"
                 >
                   <GraduationCap className="w-4 h-4" />
                   Take Practice Exam
@@ -375,17 +430,17 @@ export function GuideApp() {
             {/* Framed Editorial Illustration */}
             <div className="lg:col-span-5">
               <div className="atlas-card rounded-2xl p-2.5 bg-card">
-                <div className="relative rounded-xl overflow-hidden bg-surface aspect-[16/10]">
+                <div className="relative rounded-xl overflow-hidden bg-surface aspect-[16/10] ring-1 ring-line">
                   <img
                     src={heroImageUrl}
                     alt="Technical driving atlas illustration showing Nova Scotia coastal roads, roundabouts, and parking maneuvers"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover dark:brightness-[0.92] dark:contrast-[1.06] transition"
                     loading="eager"
                   />
                 </div>
                 <div className="px-2 pt-2.5 pb-1 flex items-center justify-between text-[11px] font-mono text-muted">
                   <span>ATLANTIC DRIVING ATLAS</span>
-                  <span className="text-ink font-semibold">24 Diagrams · 48 Signs</span>
+                  <span className="text-ink font-semibold">25 Diagrams · 48 Signs</span>
                 </div>
               </div>
             </div>
@@ -532,7 +587,7 @@ export function GuideApp() {
                 onClick={() => setShowQuickRef((v) => !v)}
                 className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition shrink-0 ${
                   showQuickRef
-                    ? "border-blue bg-blue text-white"
+                    ? "border-blue-btn bg-blue-btn text-white"
                     : "border-line bg-card text-ink hover:bg-surface"
                 }`}
               >
@@ -550,10 +605,10 @@ export function GuideApp() {
                     key={c.id}
                     type="button"
                     onClick={() => setStudyFilter(c.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                       active
-                        ? "bg-ink text-white shadow-xs"
-                        : "bg-card border border-line text-body hover:bg-surface"
+                        ? "bg-ink text-card shadow-xs"
+                        : "bg-card border border-line text-body hover:bg-surface hover:text-ink"
                     }`}
                   >
                     {c.label}
@@ -791,10 +846,10 @@ export function GuideApp() {
                         key={id}
                         type="button"
                         onClick={() => setSignGroupFilter(id)}
-                        className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                           signGroupFilter === id
-                            ? "bg-ink text-white"
-                            : "bg-card border border-line text-body hover:bg-surface"
+                            ? "bg-ink text-card"
+                            : "bg-card border border-line text-body hover:bg-surface hover:text-ink"
                         }`}
                       >
                         {label}

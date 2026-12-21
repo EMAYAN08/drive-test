@@ -1,38 +1,73 @@
 @import "tailwindcss";
 @source "./";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-paper: #f7f8fa;
+  /* High-Contrast Light Mode Tokens (WCAG AA+/AAA) */
+  --color-paper: #eef2f6;
   --color-card: #ffffff;
-  --color-surface: #eef2f6;
-  --color-line: #e2e8f0;
-  --color-line-strong: #cbd5e1;
+  --color-surface: #e2e8f0;
+  --color-line: #cbd5e1;
+  --color-line-strong: #94a3b8;
   --color-asphalt: #1e293b;
   --color-deep: #0f172a;
 
-  --color-ink: #0f172a;
-  --color-body: #334155;
-  --color-muted: #64748b;
-  --color-faint: #94a3b8;
+  --color-ink: #0a101f;
+  --color-body: #1e293b;
+  --color-muted: #475569;
+  --color-faint: #64748b;
 
-  --color-blue: #0b5ed7;
-  --color-blue-hover: #084298;
-  --color-blue-soft: #eff6ff;
+  --color-blue: #0952c4;
+  --color-blue-btn: #0952c4;
+  --color-blue-hover: #073f99;
+  --color-blue-soft: #e0ecff;
 
-  --color-critical: #dc2626;
-  --color-critical-soft: #fef2f2;
-  --color-caution: #b45309;
-  --color-caution-soft: #fffbeb;
-  --color-emerald: #15803d;
-  --color-emerald-soft: #f0fdf4;
+  --color-critical: #b91c1c;
+  --color-critical-soft: #fee2e2;
+  --color-caution: #92400e;
+  --color-caution-soft: #fef3c7;
+  --color-emerald: #166534;
+  --color-emerald-btn: #15803d;
+  --color-emerald-soft: #dcfce7;
+}
+
+/* Maritime Midnight Dark Mode Tokens */
+html.dark {
+  color-scheme: dark;
+  --color-paper: #090e1a;
+  --color-card: #111827;
+  --color-surface: #1c2638;
+  --color-line: #29364a;
+  --color-line-strong: #475569;
+  --color-asphalt: #0c1322;
+  --color-deep: #070b14;
+
+  --color-ink: #f8fafc;
+  --color-body: #d6e0ee;
+  --color-muted: #9eb0c8;
+  --color-faint: #7f93ae;
+
+  --color-blue: #60a5fa;
+  --color-blue-btn: #2563eb;
+  --color-blue-hover: #1d4ed8;
+  --color-blue-soft: #132544;
+
+  --color-critical: #f87171;
+  --color-critical-soft: #36141a;
+  --color-caution: #fbbf24;
+  --color-caution-soft: #36250c;
+  --color-emerald: #4ade80;
+  --color-emerald-btn: #16a34a;
+  --color-emerald-soft: #0f2f21;
 }
 
 @layer base {
   html {
+    color-scheme: light;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -45,6 +80,7 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.6;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   h1,
@@ -66,8 +102,13 @@
   }
 
   ::selection {
-    background: #dbeafe;
-    color: var(--color-ink);
+    background: #bfdbfe;
+    color: #0a101f;
+  }
+
+  html.dark ::selection {
+    background: #1e3a8a;
+    color: #f8fafc;
   }
 }
 
@@ -107,13 +148,21 @@
 .atlas-card {
   background: var(--color-card);
   border: 1px solid var(--color-line);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.2s ease;
 }
 
 .atlas-card:hover {
   border-color: var(--color-line-strong);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), 0 10px 24px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+html.dark .atlas-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .atlas-card:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .no-scrollbar {

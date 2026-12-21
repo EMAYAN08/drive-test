@@ -8,8 +8,21 @@
       name="description"
       content="Complete Nova Scotia Class 5 driving test study guide: 2026 Driver's Handbook rules, authentic Canadian road signs, visual maneuver diagrams, driving tactics, and interactive practice exams."
     />
-    <meta name="theme-color" content="#f7f8fa" />
+    <meta name="theme-color" content="#eef2f6" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("ns_drive_theme");
+          var dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) {
+            document.documentElement.classList.add("dark");
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", "#090e1a");
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

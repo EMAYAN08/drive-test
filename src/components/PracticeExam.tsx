@@ -293,7 +293,7 @@ export function PracticeExam({
                   onClick={() =>
                     startMode(activeMode, `${runLabel} — Missed Review`, shuffle(results.missed))
                   }
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue hover:bg-blue-hover text-white font-semibold px-4 py-2.5 text-sm transition"
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-btn hover:bg-blue-hover text-white font-semibold px-4 py-2.5 text-sm transition"
                 >
                   <RotateCcw className="w-4 h-4" />
                   Retry {results.missed.length} Missed
@@ -460,7 +460,7 @@ export function PracticeExam({
               <button
                 type="button"
                 onClick={handleNext}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue hover:bg-blue-hover text-white font-semibold px-5 py-2.5 text-sm transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-btn hover:bg-blue-hover text-white font-semibold px-5 py-2.5 text-sm transition"
               >
                 {index + 1 < deck.length ? "Next Question" : "View Final Score"}
                 <ArrowRight className="w-4 h-4" />
