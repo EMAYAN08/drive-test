@@ -3,12 +3,15 @@ import {
   BookOpen,
   Bookmark,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Compass,
   ExternalLink,
   GraduationCap,
   Hash,
   Layers,
+  Maximize2,
   Moon,
   Search,
   Signpost,
@@ -101,6 +104,7 @@ export function GuideApp() {
   const [signsMode, setSignsMode] = useState<"browse" | "flashcards">("browse");
   const [signGroupFilter, setSignGroupFilter] = useState<"all" | SignGroup>("all");
   const [signQuery, setSignQuery] = useState("");
+  const [activeSignId, setActiveSignId] = useState<string | null>(null);
 
   // Persisted user study state
   const [savedIds, setSavedIds] = useState<string[]>(() => loadJson(STORAGE_KEYS.saved, []));
@@ -162,9 +166,53 @@ export function GuideApp() {
     }
   }, [bestScores]);
 
-  // Global keyboard shortcut: '/' focuses active search (ignoring inputs), 'Escape' clears
+  const filteredCards = useMemo(() => {
+    const q = studyQuery.trim().toLowerCase();
+    return cards.filter((card) => {
+      if (studyFilter === "saved" && !savedIds.includes(card.id)) return false;
+      if (studyFilter !== "all" && studyFilter !== "saved" && card.cat !== studyFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = `${card.title} ${card.lede} ${(card.bullets ?? []).join(" ")}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [studyFilter, studyQuery, savedIds]);
+
+  const filteredSigns = useMemo(() => {
+    const q = signQuery.trim().toLowerCase();
+    return signs.filter((s) => {
+      if (signGroupFilter !== "all" && s.group !== signGroupFilter) return false;
+      if (!q) return true;
+      return `${s.name} ${s.kind} ${s.meaning}`.toLowerCase().includes(q);
+    });
+  }, [signGroupFilter, signQuery]);
+
+  // Global keyboard shortcut: Escape closes full-screen sign modal first; '/' focuses search
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (activeSignId) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setActiveSignId(null);
+          return;
+        }
+        const idx = filteredSigns.findIndex((s) => s.id === activeSignId);
+        if (idx !== -1 && filteredSigns.length > 1) {
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            setActiveSignId(filteredSigns[(idx + 1) % filteredSigns.length].id);
+            return;
+          }
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            setActiveSignId(filteredSigns[(idx - 1 + filteredSigns.length) % filteredSigns.length].id);
+            return;
+          }
+        }
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       const isFormField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
@@ -186,7 +234,17 @@ export function GuideApp() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tab, signsMode, studyQuery, signQuery]);
+  }, [tab, signsMode, studyQuery, signQuery, activeSignId, filteredSigns]);
+
+  // Lock background scroll while full-screen sign modal is open
+  useEffect(() => {
+    if (!activeSignId) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [activeSignId]);
 
   const toggleSave = (id: string) => {
     setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -226,28 +284,6 @@ export function GuideApp() {
           : prev.signsBest,
     }));
   };
-
-  const filteredCards = useMemo(() => {
-    const q = studyQuery.trim().toLowerCase();
-    return cards.filter((card) => {
-      if (studyFilter === "saved" && !savedIds.includes(card.id)) return false;
-      if (studyFilter !== "all" && studyFilter !== "saved" && card.cat !== studyFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const haystack = `${card.title} ${card.lede} ${(card.bullets ?? []).join(" ")}`.toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [studyFilter, studyQuery, savedIds]);
-
-  const filteredSigns = useMemo(() => {
-    const q = signQuery.trim().toLowerCase();
-    return signs.filter((s) => {
-      if (signGroupFilter !== "all" && s.group !== signGroupFilter) return false;
-      if (!q) return true;
-      return `${s.name} ${s.kind} ${s.meaning}`.toLowerCase().includes(q);
-    });
-  }, [signGroupFilter, signQuery]);
 
   const checklistPct = Math.round((checkedIds.length / checklist.length) * 100);
 
@@ -883,29 +919,50 @@ export function GuideApp() {
                               return (
                                 <div
                                   key={sign.id}
-                                  className="atlas-card rounded-2xl p-4 flex items-start gap-3.5"
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => setActiveSignId(sign.id)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      setActiveSignId(sign.id);
+                                    }
+                                  }}
+                                  className="atlas-card rounded-2xl p-4 flex items-start gap-3.5 cursor-pointer group hover:border-blue/60 transition text-left"
                                 >
-                                  <div className="w-16 h-16 rounded-xl bg-surface border border-line flex items-center justify-center shrink-0">
+                                  <div className="w-16 h-16 rounded-xl bg-surface border border-line flex items-center justify-center shrink-0 relative">
                                     <SignSvg id={sign.id} size={52} />
                                   </div>
                                   <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex items-start justify-between gap-2">
-                                      <h4 className="text-sm font-bold text-ink leading-snug">
+                                      <h4 className="text-sm font-bold text-ink group-hover:text-blue transition leading-snug">
                                         {sign.name}
                                       </h4>
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleSignMastered(sign.id)}
-                                        aria-pressed={mastered}
-                                        title={mastered ? "Mastered (click to unmark)" : "Mark as mastered"}
-                                        className={`shrink-0 p-1 rounded-md transition ${
-                                          mastered
-                                            ? "text-emerald bg-emerald-soft"
-                                            : "text-faint hover:text-ink hover:bg-surface"
-                                        }`}
-                                      >
-                                        <CheckCircle2 className="w-4 h-4" />
-                                      </button>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <span
+                                          className="p-1 text-faint opacity-0 group-hover:opacity-100 transition hidden sm:inline-flex"
+                                          aria-hidden="true"
+                                          title="View full screen"
+                                        >
+                                          <Maximize2 className="w-3.5 h-3.5" />
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleSignMastered(sign.id);
+                                          }}
+                                          aria-pressed={mastered}
+                                          title={mastered ? "Mastered (click to unmark)" : "Mark as mastered"}
+                                          className={`p-1 rounded-md transition ${
+                                            mastered
+                                              ? "text-emerald bg-emerald-soft"
+                                              : "text-faint hover:text-ink hover:bg-surface"
+                                          }`}
+                                        >
+                                          <CheckCircle2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
                                     </div>
                                     <div className="font-mono text-[10.5px] text-muted">
                                       {sign.kind}
@@ -964,6 +1021,127 @@ export function GuideApp() {
           </a>
         </div>
       </footer>
+
+      {/* ==================== FULL-SCREEN SIGN LIGHTBOX MODAL ==================== */}
+      {(() => {
+        if (!activeSignId) return null;
+        const activeSign = signs.find((s) => s.id === activeSignId);
+        if (!activeSign) return null;
+        const groupInfo = signGroups.find((g) => g.id === activeSign.group);
+        const list = filteredSigns.length > 0 ? filteredSigns : signs;
+        const idx = list.findIndex((s) => s.id === activeSign.id);
+        const isMastered = masteredSignIds.includes(activeSign.id);
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sign-modal-title"
+            onClick={() => setActiveSignId(null)}
+            className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 card-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-xl rounded-3xl border border-line bg-card shadow-2xl overflow-hidden"
+            >
+              {/* Top Bar with Category + Close Button */}
+              <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-line bg-paper/70">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide ${
+                      levelBadgeStyles[activeSign.level]
+                    }`}
+                  >
+                    {levelLabel[activeSign.level]}
+                  </span>
+                  {groupInfo && (
+                    <span className="font-mono text-[11px] text-muted uppercase tracking-wider">
+                      {groupInfo.title}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSignId(null)}
+                  aria-label="Close full-screen sign view"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition"
+                >
+                  <X className="w-4 h-4" />
+                  <span>Close</span>
+                </button>
+              </div>
+
+              {/* Main Sign Showcase */}
+              <div className="p-6 sm:p-8 flex flex-col items-center text-center space-y-5">
+                <div className="w-52 h-52 sm:w-60 sm:h-60 rounded-3xl bg-surface border border-line flex items-center justify-center shadow-inner">
+                  <SignSvg id={activeSign.id} size={184} />
+                </div>
+
+                <div className="space-y-2 max-w-md">
+                  <div className="font-mono text-xs uppercase tracking-wider text-blue font-semibold">
+                    {activeSign.kind}
+                  </div>
+                  <h2 id="sign-modal-title" className="text-2xl sm:text-3xl font-bold text-ink leading-tight">
+                    {activeSign.name}
+                  </h2>
+                  <p className="text-sm sm:text-base text-body leading-relaxed pt-1">
+                    {activeSign.meaning}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggleSignMastered(activeSign.id)}
+                  aria-pressed={isMastered}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                    isMastered
+                      ? "border-emerald/35 bg-emerald-soft text-emerald"
+                      : "border-line bg-surface hover:bg-line text-ink"
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  {isMastered ? "Mastered Sign" : "Mark as Mastered"}
+                </button>
+              </div>
+
+              {/* Footer Navigation (Prev / Counter / Next) */}
+              <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-t border-line bg-paper/70">
+                <button
+                  type="button"
+                  disabled={list.length <= 1}
+                  onClick={() => {
+                    if (idx !== -1 && list.length > 1) {
+                      setActiveSignId(list[(idx - 1 + list.length) % list.length].id);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-ink transition"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Prev
+                </button>
+
+                <span className="font-mono text-xs text-muted">
+                  {idx !== -1 ? `${idx + 1} / ${list.length}` : ""} · Esc to close
+                </span>
+
+                <button
+                  type="button"
+                  disabled={list.length <= 1}
+                  onClick={() => {
+                    if (idx !== -1 && list.length > 1) {
+                      setActiveSignId(list[(idx + 1) % list.length].id);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-ink transition"
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ==================== MOBILE SLIM BOTTOM NAV BAR ==================== */}
       <nav
