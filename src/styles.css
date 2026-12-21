@@ -19,7 +19,7 @@
   --color-ink: #0a101f;
   --color-body: #1e293b;
   --color-muted: #475569;
-  --color-faint: #64748b;
+  --color-faint: #526074;
 
   --color-blue: #0952c4;
   --color-blue-btn: #0952c4;
@@ -61,7 +61,7 @@ html.dark {
   --color-caution: #fbbf24;
   --color-caution-soft: #36250c;
   --color-emerald: #4ade80;
-  --color-emerald-btn: #16a34a;
+  --color-emerald-btn: #15803d;
   --color-emerald-soft: #0f2f21;
 }
 
@@ -172,6 +172,11 @@ html.dark .atlas-card:hover {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+.scroll-fade-r {
+  mask-image: linear-gradient(to right, black 0, black calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0, black calc(100% - 28px), transparent 100%);
 }
 
 .card-in {
@@ -335,8 +340,7 @@ html.dark .atlas-card:hover {
 }
 
 .anim-wheel-rock {
-  transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: 0 0;
   animation: wheelRock 3.2s ease-in-out infinite;
 }
 

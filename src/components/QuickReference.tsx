@@ -1,5 +1,11 @@
-import { AlertTriangle, Hash, Shield } from "lucide-react";
-import { demeritRows, gdlThresholds, keyNumbers } from "../data/guide";
+import { AlertTriangle, Baby, Hash, Shield, WineOff } from "lucide-react";
+import {
+  bacLadder,
+  childRestraintStages,
+  demeritRows,
+  gdlThresholds,
+  keyNumbers,
+} from "../data/guide";
 
 export function QuickReference() {
   const toneClasses = {
@@ -43,6 +49,66 @@ export function QuickReference() {
         ))}
       </div>
 
+      {/* Child Restraints (Oct 19, 2026 TSA) & BAC Warn Ladder */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
+        <div className="rounded-xl border border-line bg-paper/70 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-ink">
+              <Baby className="w-4 h-4 text-blue" />
+              Child Restraint Stages (Oct 19, 2026)
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              &lt;16 Driver Resp.
+            </span>
+          </div>
+          <div className="space-y-2">
+            {childRestraintStages.map((s) => (
+              <div
+                key={s.stage}
+                className="rounded-lg border border-line bg-card p-2.5 flex flex-col gap-0.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-xs font-bold text-ink">{s.stage}</span>
+                  <span className="font-mono text-[11px] font-semibold text-blue bg-blue-soft px-2 py-0.5 rounded">
+                    {s.criteria}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted leading-snug">{s.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-paper/70 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-ink">
+            <WineOff className="w-4 h-4 text-critical" />
+            BAC &amp; Impaired Driving Ladder
+          </div>
+          <div className="space-y-2">
+            {bacLadder.map((b) => (
+              <div
+                key={b.range}
+                className="rounded-lg border border-line bg-card p-2.5 flex flex-col gap-0.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-xs font-bold text-ink">{b.label}</span>
+                  <span
+                    className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded ${
+                      b.tone === "critical"
+                        ? "bg-critical-soft text-critical"
+                        : "bg-caution-soft text-caution"
+                    }`}
+                  >
+                    {b.range}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted leading-snug">{b.consequence}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Demerit Points & GDL Thresholds */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 pt-2">
         <div className="lg:col-span-3 space-y-2.5">
@@ -62,8 +128,13 @@ export function QuickReference() {
               <tbody className="divide-y divide-line">
                 {demeritRows.map((row) => (
                   <tr key={row.offence} className="hover:bg-paper/60">
-                    <td className="py-2.5 px-3.5 text-ink font-medium">{row.offence}</td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-2.5 px-3.5 text-ink font-medium align-top">
+                      <div>{row.offence}</div>
+                      <div className="sm:hidden text-[11px] font-normal text-muted mt-0.5 leading-snug">
+                        {row.note}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-center align-top">
                       <span
                         className={`inline-block font-mono font-bold text-xs px-2 py-0.5 rounded-full ${
                           row.points >= 6
@@ -76,12 +147,17 @@ export function QuickReference() {
                         {row.points}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3.5 text-muted text-xs hidden sm:table-cell">{row.note}</td>
+                    <td className="py-2.5 px-3.5 text-muted text-xs hidden sm:table-cell align-top">
+                      {row.note}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="text-[11px] text-muted leading-snug">
+            Summary study guide only — always verify current offence-by-offence demerit schedules and fines under the 2026 Traffic Safety Act directly with Access Nova Scotia / RMV.
+          </p>
         </div>
 
         <div className="lg:col-span-2 space-y-2.5">

@@ -303,7 +303,7 @@ function HillDiagram() {
       wheelText: "Front Wheels RIGHT →",
       hasCurb: true,
       slopeDir: "down",
-      rollPath: "M150 112 Q165 82 184 72",
+      rollPath: "M164 76 Q178 66 190 60",
       caption: "Facing downhill: front wheels turn RIGHT so any forward roll immediately wedges the right tire into the curb (or safely off the edge).",
     },
     upCurb: {
@@ -576,9 +576,9 @@ function ParallelDiagram() {
         {/* Gap callout in Step 1 or Step 4 */}
         {step === 1 && (
           <g>
-            <line x1="200" y1="62" x2="230" y2="62" stroke="#FACC15" strokeWidth="1.8" strokeDasharray="3 2" />
-            <rect x="195" y="34" width="40" height="16" rx="4" fill="#0F172A" />
-            <text x="215" y="45" textAnchor="middle" fill="#FACC15" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+            <line x1="186" y1="62" x2="228" y2="62" stroke="#FACC15" strokeWidth="1.8" strokeDasharray="3 2" />
+            <rect x="172" y="34" width="42" height="16" rx="4" fill="#0F172A" stroke="#FACC15" strokeWidth="0.9" />
+            <text x="193" y="45" textAnchor="middle" fill="#FACC15" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
               ~1.0 m
             </text>
           </g>
@@ -857,12 +857,12 @@ function RoundaboutDiagram() {
         <path
           d={cur.guidePath}
           fill="none"
-          stroke={scenario === "missed" ? "#38BDF8" : "#38BDF8"}
+          stroke={scenario === "missed" ? "#FACC15" : "#38BDF8"}
           strokeWidth="2.8"
           strokeDasharray="7 5"
           strokeLinecap="round"
           className="anim-dash"
-          markerEnd={`url(#${uid}-blue)`}
+          markerEnd={`url(#${uid}-${scenario === "missed" ? "amber" : "blue"})`}
         />
 
         {/* === ACTORS PER SCENARIO === */}
@@ -1091,8 +1091,14 @@ function LinesDiagram() {
         <>
           <rect x="74" y="6" width="32" height="74" fill="#15803D" opacity="0.45" />
           <line x1="74" y1="6" x2="74" y2="80" stroke="#F8FAFC" strokeWidth="2.6" />
-          <circle cx="90" cy="48" r="5" fill="none" stroke="#F8FAFC" strokeWidth="1.6" />
-          <circle cx="90" cy="34" r="5" fill="none" stroke="#F8FAFC" strokeWidth="1.6" />
+          {/* Crisp bicycle lane pictogram */}
+          <g stroke="#F8FAFC" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="90" cy="52" r="5" strokeWidth="1.6" />
+            <circle cx="90" cy="30" r="5" strokeWidth="1.6" />
+            <path d="M90 52 L90 41 L84 36 L90 30 M90 41 L96 36 L90 30" strokeWidth="1.5" />
+            <line x1="85" y1="30" x2="95" y2="30" strokeWidth="1.7" />
+            <line x1="87" y1="45" x2="93" y2="45" strokeWidth="1.7" />
+          </g>
           <MotionPathCar pathD="M40 78 V8" durationMs={3200} active={pb.active} phase={0.45} holdStart={0} holdEnd={0}>
             <CarSprite scale={0.62} tone="ego" />
           </MotionPathCar>
@@ -1152,9 +1158,9 @@ function LightsDiagram() {
         <circle cx="39" cy="44" r="8" fill="#EF4444" opacity={lamp === "red" ? 1 : 0.22} />
         <circle cx="39" cy="70" r="8" fill="#F59E0B" opacity={lamp === "amber" ? 1 : 0.22} />
         <circle cx="39" cy="96" r="8" fill="#22C55E" opacity={lamp === "green" ? 1 : 0.22} />
-        <text x="58" y="47" fill={lamp === "red" ? "#FCA5A5" : "#64748B"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
-        <text x="58" y="73" fill={lamp === "amber" ? "#FDE68A" : "#64748B"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">CLEAR</text>
-        <text x="58" y="99" fill={lamp === "green" ? "#86EFAC" : "#64748B"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">GO SAFE</text>
+        <text x="58" y="47" fill={lamp === "red" ? "#FCA5A5" : "#94A3B8"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
+        <text x="58" y="73" fill={lamp === "amber" ? "#FDE68A" : "#94A3B8"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">CLEAR</text>
+        <text x="58" y="99" fill={lamp === "green" ? "#86EFAC" : "#94A3B8"} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">GO SAFE</text>
         <text x="62" y="135" textAnchor="middle" fill="#CBD5E1" fontSize="9" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
           STANDARD
         </text>
@@ -1365,6 +1371,11 @@ function BusDiagram() {
           <circle cx="198" cy="161" r="6" fill="#EF4444" opacity="0.35" />
           <circle cx="198" cy="161" r="3.4" fill="#EF4444" />
         </g>
+        <g className="anim-flash-b">
+          <circle cx="152" cy="161" r="6" fill="#EF4444" opacity="0.35" />
+          <circle cx="152" cy="161" r="3.4" fill="#EF4444" />
+        </g>
+        <rect x="182" y="152" width="12" height="7" rx="1.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="0.8" />
         <CarSprite x={92} y={170} angle={90} scale={0.78} tone="ego" />
         <line x1="122" y1="158" x2="122" y2="182" stroke="#EF4444" strokeWidth="2.5" />
 
@@ -1412,8 +1423,8 @@ function DistanceDiagram() {
           {(
             [
               ["dry", "Dry Pavement (1×)"],
-              ["wet", "Rain / Wet (~1.8×)"],
-              ["ice", "Snow / Black Ice (3×+)"],
+              ["wet", "Rain / Wet (~1.8–2×)"],
+              ["ice", "Packed Snow (~3× · Ice to 10×)"],
             ] as const
           ).map(([id, text]) => (
             <button
@@ -1432,7 +1443,7 @@ function DistanceDiagram() {
           ))}
         </div>
       }
-      footer="Official 2026 NS dry baselines: 63 m / 140 m / 205 m / 246 m. Wet or icy roads dramatically multiply braking distance."
+      footer="2026 NS dry baselines: 63 m / 140 m / 205 m / 246 m. Chart bars scale to 3.2× packed snow; black ice can multiply braking up to 10×."
     >
       <div className="space-y-3 py-1">
         <div className="flex items-center gap-4 text-[11px] font-mono">
@@ -1594,10 +1605,11 @@ function MergeDiagram() {
           <CarSprite scale={0.8} tone="ego" signal="left" />
         </MotionPathCar>
 
-        <text x="180" y="37" textAnchor="middle" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+        <rect x="84" y="2" width="192" height="14" rx="4" fill="#0F172A" opacity="0.92" />
+        <text x="180" y="11.8" textAnchor="middle" fill="#E2E8F0" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           100–110 km/h THROUGH TRAFFIC
         </text>
-        <text x="180" y="146" textAnchor="middle" fill="#38BDF8" fontSize="8.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+        <text x="180" y="147" textAnchor="middle" fill="#38BDF8" fontSize="8.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">
           ACCELERATE ON RAMP → SHOULDER CHECK → MERGE SMOOTHLY
         </text>
       </svg>
@@ -2248,7 +2260,7 @@ function MoveOverDiagram() {
           label="move over law animation"
         />
       }
-      footer="Slow to 60 km/h (or posted limit if lower) AND safely change one lane farther away."
+      footer="2026 TSA: recovery/tow trucks may flash red or amber lights. Slow to ≤60 km/h (or posted if lower) AND move over one lane."
     >
       <svg viewBox="0 0 360 138" className="w-full h-auto block" role="img" aria-label="Move Over law slow to 60 and change lanes">
         <ArrowMarkers idPrefix={uid} />
@@ -2258,10 +2270,10 @@ function MoveOverDiagram() {
         <line x1="0" y1="94" x2="360" y2="94" stroke="#F8FAFC" strokeWidth="2.2" />
         <rect x="0" y="96" width="360" height="42" fill="#334155" />
 
-        {/* Stopped Emergency Vehicle with flashing lightbar */}
+        {/* Stopped Emergency / Recovery Vehicle with flashing lightbar */}
         <CarSprite x={246} y={114} angle={90} scale={0.92} tone="emergency" />
-        <text x="246" y="135" textAnchor="middle" fill="#FCA5A5" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          POLICE / TOW / AMBULANCE
+        <text x="246" y="135" textAnchor="middle" fill="#FCA5A5" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          EMERGENCY / TOW (RED·BLUE·AMBER)
         </text>
 
         {/* Flowing lane-change path */}
@@ -2628,8 +2640,8 @@ function SteeringDiagram() {
 
         {/* Steering wheel centred at 112, 78 */}
         <g transform="translate(112 78)">
-          {/* Animated gentle push-pull rotation on the rim + spokes */}
-          <g className="anim-wheel-rock" style={{ transformOrigin: "0px 0px" }}>
+          {/* Animated gentle push-pull rotation on the rim + spokes (rotates around local 0,0 without fill-box) */}
+          <g className="anim-wheel-rock">
             <circle cx="0" cy="0" r="54" fill="none" stroke="#CBD5E1" strokeWidth="10" />
             <line x1="-48" y1="4" x2="48" y2="4" stroke="#64748B" strokeWidth="9" />
             <line x1="0" y1="8" x2="0" y2="50" stroke="#64748B" strokeWidth="9" />
@@ -3187,6 +3199,523 @@ function AllWayStopDiagram() {
   );
 }
 
+// ==================== 26. INTERACTIVE TRUCK NO-ZONES & WIDE RIGHT TURN ====================
+function TruckNoZoneDiagram() {
+  const uid = useId().replace(/:/g, "");
+  const modes = ["nozones", "wideturn", "gap"] as const;
+  const [mode, setMode] = useState<(typeof modes)[number]>("nozones");
+  const pb = useDiagramPlayback(true);
+  const [resetCount, setResetCount] = useState(0);
+
+  const info = {
+    nozones: {
+      label: "4 No-Zones",
+      caption: "If you cannot see the driver’s face in their side mirror, they cannot see you. The RIGHT side blind spot spans 2 full lanes.",
+    },
+    wideturn: {
+      label: "Wide Right Turn",
+      caption: "Articulated trailers track sharply inside on right turns — NEVER squeeze between a turning truck and the right curb.",
+    },
+    gap: {
+      label: "60 m Hwy Gap",
+      caption: "Leave at least 60 m behind a transport truck on highways so you can see around it and stop safely.",
+    },
+  }[mode];
+
+  return (
+    <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="Large Trucks · Blind Spots, Off-Tracking & Following Gap"
+      interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="truck safety animation"
+        />
+      }
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {modes.map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setMode(m);
+                setResetCount((c) => c + 1);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                mode === m ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {m === "nozones" ? "4 No-Zones" : m === "wideturn" ? "Wide Right Turn" : "60 m Hwy Gap"}
+            </button>
+          ))}
+        </div>
+      }
+      footer={info.caption}
+    >
+      <svg viewBox="0 0 360 198" className="w-full h-auto block" role="img" aria-label={`Truck safety diagram: ${info.label}`}>
+        <ArrowMarkers idPrefix={uid} />
+        <rect x="0" y="0" width="360" height="198" rx="8" fill="#1E293B" />
+
+        {mode === "nozones" && (
+          <>
+            {/* Three vertical highway lanes */}
+            <line x1="90" y1="0" x2="90" y2="198" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="8 8" opacity="0.55" />
+            <line x1="220" y1="0" x2="220" y2="198" stroke="#F8FAFC" strokeWidth="1.6" strokeDasharray="8 8" opacity="0.55" />
+
+            {/* 4 Red No-Zone wedges */}
+            {/* Front No-Zone */}
+            <rect x="134" y="12" width="42" height="32" rx="4" fill="#EF4444" opacity="0.34" stroke="#F87171" strokeWidth="1.2" strokeDasharray="4 2" className="anim-pulse" />
+            <text x="155" y="31" textAnchor="middle" fill="#FCA5A5" fontSize="7.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">FRONT</text>
+            {/* Rear No-Zone */}
+            <rect x="134" y="144" width="42" height="44" rx="4" fill="#EF4444" opacity="0.34" stroke="#F87171" strokeWidth="1.2" strokeDasharray="4 2" className="anim-pulse" />
+            <text x="155" y="168" textAnchor="middle" fill="#FCA5A5" fontSize="7.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">REAR</text>
+            {/* Left side small No-Zone */}
+            <polygon points="134,58 76,78 76,126 134,112" fill="#F59E0B" opacity="0.3" stroke="#FBBF24" strokeWidth="1.2" strokeDasharray="4 2" className="anim-pulse" />
+            <text x="104" y="99" textAnchor="middle" fill="#FDE68A" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">LEFT</text>
+            {/* Right side HUGE No-Zone */}
+            <polygon points="176,58 298,84 298,170 176,144" fill="#EF4444" opacity="0.4" stroke="#F87171" strokeWidth="1.5" strokeDasharray="4 2" className="anim-pulse" />
+            <text x="242" y="114" textAnchor="middle" fill="#FECACA" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">HUGE RIGHT</text>
+            <text x="242" y="126" textAnchor="middle" fill="#FECACA" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">BLIND SPOT</text>
+
+            {/* Articulated Semi-Truck (tractor + trailer) */}
+            <g transform="translate(155 94)">
+              {/* Cab */}
+              <rect x="-15" y="-44" width="30" height="22" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+              <rect x="-12" y="-40" width="24" height="7" rx="1.5" fill="#0F172A" />
+              <rect x="-18" y="-36" width="3" height="6" rx="1" fill="#94A3B8" />
+              <rect x="15" y="-36" width="3" height="6" rx="1" fill="#94A3B8" />
+              {/* Trailer */}
+              <rect x="-16" y="-19" width="32" height="64" rx="3" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+              <text x="0" y="15" textAnchor="middle" fill="#1E293B" fontSize="7" fontWeight="800" fontFamily="Space Grotesk, sans-serif">53’</text>
+              <text x="0" y="24" textAnchor="middle" fill="#334155" fontSize="5.8" fontWeight="700" fontFamily="JetBrains Mono, monospace">TRUCK</text>
+            </g>
+
+            {/* Passing car in safe left lane beyond blind spot */}
+            <MotionPathCar pathD="M58 184 V14" durationMs={4600} active={pb.active} phase={0.1} holdStart={0} holdEnd={0} resetKey={resetCount}>
+              <CarSprite scale={0.78} tone="ego" />
+            </MotionPathCar>
+            <g>
+              <rect x="6" y="84" width="32" height="26" rx="4" fill="#0F172A" opacity="0.88" stroke="#4ADE80" strokeWidth="1" />
+              <text x="22" y="95" textAnchor="middle" fill="#86EFAC" fontSize="6.6" fontWeight="700" fontFamily="JetBrains Mono, monospace">PASS</text>
+              <text x="22" y="104" textAnchor="middle" fill="#86EFAC" fontSize="6.6" fontWeight="700" fontFamily="JetBrains Mono, monospace">LEFT</text>
+            </g>
+          </>
+        )}
+
+        {mode === "wideturn" && (
+          <>
+            {/* Intersection corner */}
+            <rect x="172" y="108" width="188" height="90" fill="#334155" />
+            <rect x="164" y="100" width="196" height="10" rx="3" fill="#CBD5E1" />
+            <path d="M164 110 Q164 100 174 100" fill="none" stroke="#CBD5E1" strokeWidth="10" />
+            <line x1="78" y1="0" x2="78" y2="198" stroke="#FACC15" strokeWidth="2.4" />
+            <line x1="78" y1="62" x2="360" y2="62" stroke="#FACC15" strokeWidth="2.4" />
+
+            {/* Truck wide-turn path */}
+            <path d="M138 176 C128 112 138 78 214 78 H332" fill="none" stroke="#FACC15" strokeWidth="2.5" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-amber)`} />
+            {/* Danger pinch zone */}
+            <polygon points="150,104 166,104 166,158 148,142" fill="#EF4444" opacity="0.45" className="anim-pulse" />
+            <rect x="192" y="128" width="142" height="44" rx="6" fill="#450A0A" stroke="#EF4444" strokeWidth="1.2" />
+            <text x="263" y="146" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">✕ CRUSH / SQUEEZE ZONE</text>
+            <text x="263" y="160" textAnchor="middle" fill="#FECACA" fontSize="7" fontFamily="Inter, sans-serif">Trailer cuts close to right curb</text>
+
+            {/* Tractor already curving right, trailer still angled */}
+            <g transform="translate(158 84) rotate(68)">
+              <rect x="-12" y="-18" width="24" height="22" rx="3" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+              <rect x="-9" y="-15" width="18" height="6" rx="1" fill="#0F172A" />
+            </g>
+            <g transform="translate(132 128) rotate(22)">
+              <rect x="-13" y="-26" width="26" height="52" rx="3" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+            </g>
+
+            {/* Ego waits back safely */}
+            <CarSprite x={136} y={176} angle={0} scale={0.78} tone="ego" />
+            <line x1="112" y1="152" x2="156" y2="152" stroke="#4ADE80" strokeWidth="2.2" />
+            <text x="68" y="178" textAnchor="middle" fill="#86EFAC" fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">WAIT BACK</text>
+          </>
+        )}
+
+        {mode === "gap" && (
+          <>
+            <line x1="0" y1="42" x2="360" y2="42" stroke="#FACC15" strokeWidth="2.4" />
+            <line x1="0" y1="118" x2="360" y2="118" stroke="#F8FAFC" strokeWidth="2" strokeDasharray="10 8" className="anim-dash-rev" />
+            {/* Semi truck right side */}
+            <g transform="translate(278 82) rotate(90)">
+              <rect x="-13" y="-42" width="26" height="20" rx="3" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+              <rect x="-14" y="-19" width="28" height="54" rx="3" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+            </g>
+            {/* Ego far back */}
+            <CarSprite x={64} y={82} angle={90} scale={0.88} tone="ego" />
+            {/* 60m gap bar */}
+            <line x1="90" y1="138" x2="232" y2="138" stroke="#4ADE80" strokeWidth="2.2" markerStart={`url(#${uid}-green)`} markerEnd={`url(#${uid}-green)`} />
+            <rect x="118" y="126" width="88" height="22" rx="5" fill="#052E16" stroke="#22C55E" strokeWidth="1" />
+            <text x="162" y="140.5" textAnchor="middle" fill="#86EFAC" fontSize="8.8" fontWeight="700" fontFamily="JetBrains Mono, monospace">≥ 60 m GAP</text>
+            <text x="180" y="172" textAnchor="middle" fill="#CBD5E1" fontSize="8" fontFamily="Inter, sans-serif">
+              Stay far enough back to see the truck’s side mirrors &amp; the road ahead
+            </text>
+          </>
+        )}
+      </svg>
+    </DiagramShell>
+  );
+}
+
+// ==================== 27. INTERACTIVE SPECIALIZED PAVEMENT MARKINGS ====================
+function SpecializedMarkingsDiagram() {
+  const uid = useId().replace(/:/g, "");
+  const modes = ["twoway", "hov", "bikebox", "teeth"] as const;
+  const [mode, setMode] = useState<(typeof modes)[number]>("twoway");
+  const pb = useDiagramPlayback(true);
+
+  const cfg = {
+    twoway: {
+      title: "Two-Way Turn Lane",
+      caption: "Solid outer + broken inner yellow lines: shared for LEFT turns only. Never cruise straight through or use it to pass.",
+    },
+    hov: {
+      title: "HOV / Bus ◇ Lane",
+      caption: "White painted diamond (◇) reserves the lane for transit buses, carpools, or taxis during posted hours.",
+    },
+    bikebox: {
+      title: "Green Bike Box",
+      caption: "Stop behind the white stop bar BEFORE the green box on red so cyclists can wait safely ahead of turning cars.",
+    },
+    teeth: {
+      title: "Shark’s-Teeth Yield",
+      caption: "Row of white triangles pointing toward you marks the exact yield line at roundabouts and yield ramps.",
+    },
+  }[mode];
+
+  return (
+    <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="Specialized Markings · Centre Turn, HOV, Bike Box & Yield Teeth"
+      interactive
+      headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="specialized markings animation" />}
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {modes.map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                mode === m ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {m === "twoway" ? "Two-Way Turn" : m === "hov" ? "HOV / Bus ◇" : m === "bikebox" ? "Bike Box" : "Shark’s Teeth"}
+            </button>
+          ))}
+        </div>
+      }
+      footer={cfg.caption}
+    >
+      <svg viewBox="0 0 360 170" className="w-full h-auto block" role="img" aria-label={`Pavement marking: ${cfg.title}`}>
+        <ArrowMarkers idPrefix={uid} />
+        <rect x="0" y="0" width="360" height="170" rx="8" fill="#1E293B" />
+
+        {mode === "twoway" && (
+          <>
+            {/* Solid outer + broken inner yellow lines defining centre lane */}
+            <line x1="138" y1="0" x2="138" y2="170" stroke="#FACC15" strokeWidth="2.4" />
+            <line x1="145" y1="0" x2="145" y2="170" stroke="#FACC15" strokeWidth="2" strokeDasharray="8 6" />
+            <line x1="215" y1="0" x2="215" y2="170" stroke="#FACC15" strokeWidth="2" strokeDasharray="8 6" />
+            <line x1="222" y1="0" x2="222" y2="170" stroke="#FACC15" strokeWidth="2.4" />
+            <rect x="146" y="0" width="68" height="170" fill="#FACC15" opacity="0.06" />
+
+            {/* Opposing turn arrows painted in centre lane */}
+            <path d="M180 54 V34 Q180 28 190 28 H198" fill="none" stroke="#F8FAFC" strokeWidth="2.5" opacity="0.6" markerEnd={`url(#${uid}-white)`} />
+            <path d="M180 116 V94 Q180 86 168 86 H160" fill="none" stroke="#F8FAFC" strokeWidth="2.5" opacity="0.6" markerEnd={`url(#${uid}-white)`} />
+
+            {/* Ego car entering close to turn */}
+            <path d="M270 156 C270 120 180 120 180 88 C180 68 140 66 56 66" fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+            <MotionPathCar pathD="M270 156 C270 120 180 120 180 88 C180 68 140 66 56 66" durationMs={4200} active={pb.active} phase={0.05} holdStart={0.08} holdEnd={0.1}>
+              <CarSprite scale={0.76} tone="ego" signal="left" />
+            </MotionPathCar>
+            <text x="64" y="24" fill="#FDE68A" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">SHARED LEFT ONLY</text>
+            <text x="292" y="24" textAnchor="middle" fill="#94A3B8" fontSize="7.4" fontFamily="JetBrains Mono, monospace">NO PASSING</text>
+          </>
+        )}
+
+        {mode === "hov" && (
+          <>
+            <line x1="120" y1="0" x2="120" y2="170" stroke="#FACC15" strokeWidth="2.4" />
+            <line x1="240" y1="0" x2="240" y2="170" stroke="#F8FAFC" strokeWidth="3" />
+            <rect x="242" y="0" width="118" height="170" fill="#0B5ED7" opacity="0.2" />
+            {/* Painted white diamond ◇ */}
+            <polygon points="300,32 320,66 300,100 280,66" fill="none" stroke="#F8FAFC" strokeWidth="4" />
+            <text x="300" y="128" textAnchor="middle" fill="#93C5FD" fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">BUS / HOV</text>
+            <text x="300" y="142" textAnchor="middle" fill="#93C5FD" fontSize="7.5" fontFamily="JetBrains Mono, monospace">ONLY</text>
+            <MotionPathCar pathD="M180 164 V8" durationMs={3400} active={pb.active} phase={0.2} holdStart={0} holdEnd={0}>
+              <CarSprite scale={0.8} tone="ego" />
+            </MotionPathCar>
+            <text x="60" y="88" textAnchor="middle" fill="#94A3B8" fontSize="7.5" fontFamily="JetBrains Mono, monospace">OPPOSING</text>
+          </>
+        )}
+
+        {mode === "bikebox" && (
+          <>
+            {/* Green Bike Box across right approach ahead of white stop bar */}
+            <line x1="118" y1="0" x2="118" y2="170" stroke="#FACC15" strokeWidth="2.4" />
+            <rect x="120" y="34" width="176" height="44" fill="#15803D" opacity="0.72" />
+            <rect x="256" y="78" width="40" height="92" fill="#15803D" opacity="0.4" />
+            {/* White stop line BEFORE box */}
+            <line x1="120" y1="80" x2="296" y2="80" stroke="#F8FAFC" strokeWidth="4" />
+            {/* Bike pictogram inside box */}
+            <g stroke="#F8FAFC" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="192" cy="56" r="6" strokeWidth="1.8" />
+              <circle cx="216" cy="56" r="6" strokeWidth="1.8" />
+              <path d="M192 56 L202 44 H212 L216 56 M202 44 L205 56 H192" strokeWidth="1.6" />
+            </g>
+            {/* Crosswalk above box */}
+            <line x1="120" y1="18" x2="296" y2="18" stroke="#E2E8F0" strokeWidth="5" strokeDasharray="10 8" />
+            {/* Car stopped behind stop line */}
+            <CarSprite x={188} y={118} angle={0} scale={0.86} tone="ego" />
+            <rect x="14" y="96" width="96" height="36" rx="5" fill="#0F172A" stroke="#22C55E" strokeWidth="1" />
+            <text x="62" y="111" textAnchor="middle" fill="#86EFAC" fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP BEHIND</text>
+            <text x="62" y="123" textAnchor="middle" fill="#86EFAC" fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">WHITE LINE</text>
+          </>
+        )}
+
+        {mode === "teeth" && (
+          <>
+            <line x1="0" y1="54" x2="360" y2="54" stroke="#38BDF8" strokeWidth="2.5" strokeDasharray="8 6" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+            <MotionPathCar pathD="M20 54 H340" durationMs={3600} active={pb.active} phase={0.15} holdStart={0} holdEnd={0}>
+              <CarSprite scale={0.78} tone="other" />
+            </MotionPathCar>
+            <text x="180" y="24" textAnchor="middle" fill="#93C5FD" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">PRIORITY / CIRCULATING TRAFFIC →</text>
+
+            {/* Row of white Yield Shark's Teeth pointing down at approaching car */}
+            {[140, 160, 180, 200, 220].map((tx) => (
+              <polygon key={tx} points={`${tx - 7},86 ${tx + 7},86 ${tx},100`} fill="#F8FAFC" />
+            ))}
+            <CarSprite x={180} y={136} angle={0} scale={0.84} tone="ego" />
+            <rect x="16" y="112" width="112" height="30" rx="5" fill="#0F172A" stroke="#FACC15" strokeWidth="1" />
+            <text x="72" y="125" textAnchor="middle" fill="#FDE68A" fontSize="7.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">YIELD LINE</text>
+            <text x="72" y="136" textAnchor="middle" fill="#CBD5E1" fontSize="6.8" fontFamily="Inter, sans-serif">Triangles point at you</text>
+          </>
+        )}
+      </svg>
+    </DiagramShell>
+  );
+}
+
+// ==================== 28. INTERACTIVE IMPAIRED BAC LADDER & CONSEQUENCES ====================
+function ImpairedBacDiagram() {
+  const tiers = ["gdl", "warn", "criminal"] as const;
+  const [tier, setTier] = useState<(typeof tiers)[number]>("gdl");
+
+  const data = {
+    gdl: {
+      badge: "0.00% BAC & ZERO DRUGS",
+      title: "GDL Zero Tolerance (Class 7, 5N, 5R)",
+      color: "#FBBF24",
+      fillWidth: 16,
+      points: [
+        "Any detectable alcohol or cannabis/drugs violates licence conditions.",
+        "Triggers immediate roadside suspension and GDL stage restart / delay.",
+        "Mandatory Alcohol Screening applies at any lawful traffic stop in Canada.",
+      ],
+    },
+    warn: {
+      badge: "0.05% – 0.079% BAC",
+      title: "Provincial Warn Range Suspension",
+      color: "#F97316",
+      fillWidth: 52,
+      points: [
+        "1st offence: immediate 7-day roadside licence suspension.",
+        "2nd offence (within 10 yrs): 15-day roadside suspension.",
+        "3rd+ offence (within 10 yrs): 30-day suspension + assessment / fees.",
+      ],
+    },
+    criminal: {
+      badge: "≥ 0.08% BAC OR REFUSE TEST",
+      title: "Criminal Code Impaired Offence",
+      color: "#EF4444",
+      fillWidth: 100,
+      points: [
+        "Immediate 90-day roadside suspension + vehicle seizure + ignition interlock.",
+        "Criminal conviction suspension: 1 yr (1st) · 3 yrs (2nd) · 10 yrs (3rd+).",
+        "Refusing a breath, oral-fluid, or sobriety test carries the same criminal penalty.",
+      ],
+    },
+  }[tier];
+
+  return (
+    <DiagramShell
+      label="Impaired Driving · Nova Scotia BAC & Penalty Ladder"
+      interactive
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          {tiers.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTier(id)}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                tier === id ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              {id === "gdl" ? "0.00% GDL" : id === "warn" ? "0.05–0.079% Warn" : "≥0.08% Criminal"}
+            </button>
+          ))}
+        </div>
+      }
+      footer="Combining alcohol with cannabis multiplies crash risk. Rest every 150–200 km / 2 hours to prevent drowsy driving."
+    >
+      <div className="space-y-4 py-1">
+        {/* Visual BAC Scale Bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-300">
+            <span>0.00% (GDL Max)</span>
+            <span>0.05% (Warn)</span>
+            <span>0.08%+ (Criminal)</span>
+          </div>
+          <div className="h-5 w-full rounded-lg bg-slate-900 border border-slate-700 overflow-hidden flex">
+            <div className="h-full w-[16%] bg-emerald-600/80 border-r border-slate-950" />
+            <div className="h-full w-[36%] bg-amber-500/80 border-r border-slate-950" />
+            <div className="h-full w-[48%] bg-red-600/85" />
+          </div>
+          <div className="relative h-2 w-full">
+            <div
+              className="h-2 rounded-full bar-smooth"
+              style={{ width: `${data.fillWidth}%`, backgroundColor: data.color }}
+            />
+          </div>
+        </div>
+
+        {/* Active Tier Detail Card */}
+        <div
+          className="rounded-xl bg-slate-900/95 border p-3.5 space-y-2"
+          style={{ borderColor: `${data.color}66` }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold" style={{ color: data.color }}>
+              {data.badge}
+            </span>
+            <span className="text-xs font-semibold text-white">{data.title}</span>
+          </div>
+          <ul className="space-y-1.5 text-xs text-slate-200 leading-relaxed">
+            {data.points.map((pt) => (
+              <li key={pt} className="flex items-start gap-2">
+                <span className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: data.color }} />
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </DiagramShell>
+  );
+}
+
+// ==================== 29. INTERACTIVE COCKPIT SETUP & DASH WARNING LIGHTS ====================
+function CockpitDashDiagram() {
+  const [tab, setTab] = useState<"setup" | "dash">("setup");
+
+  const lights = [
+    { color: "#EF4444", bg: "#450A0A", tone: "RED · STOP SAFELY", items: "Oil pressure · Engine overheat · Brake system · Battery/charging" },
+    { color: "#F59E0B", bg: "#451A03", tone: "AMBER · CAUTION / SERVICE", items: "Check engine · ABS fault · Low tire pressure (TPMS) · Low fuel" },
+    { color: "#22C55E", bg: "#052E16", tone: "GREEN / BLUE · STATUS ON", items: "Turn signals · Low beams (green) · High beams ON (blue)" },
+  ];
+
+  return (
+    <DiagramShell
+      label="Pre-Drive Safety · Cockpit Setup & Dashboard Warning Lights"
+      interactive
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTab("setup")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              tab === "setup" ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            Seat, Airbag &amp; Mirrors
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("dash")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              tab === "dash" ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            Dash Warning Lights
+          </button>
+        </div>
+      }
+      footer={
+        tab === "setup"
+          ? "Adjust seat, mirrors, head restraint, and belt BEFORE putting the vehicle in Drive."
+          : "Rule of thumb: RED means pull over and stop safely right away; AMBER means service soon; GREEN/BLUE is informational."
+      }
+    >
+      {tab === "setup" ? (
+        <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label="Ergonomic seat, 25 cm airbag clearance, and head restraint alignment">
+          <rect x="0" y="0" width="360" height="156" rx="8" fill="#0F172A" />
+          {/* Side profile seat + head restraint */}
+          <path d="M84 128 L108 128 L116 74" stroke="#94A3B8" strokeWidth="9" strokeLinecap="round" fill="none" />
+          <line x1="116" y1="68" x2="118" y2="54" stroke="#CBD5E1" strokeWidth="4" />
+          <rect x="111" y="34" width="14" height="24" rx="5" fill="#475569" stroke="#CBD5E1" strokeWidth="1.2" />
+          {/* Head alignment guide */}
+          <circle cx="144" cy="46" r="11" fill="#38BDF8" opacity="0.25" stroke="#38BDF8" strokeWidth="1.6" />
+          <line x1="118" y1="35" x2="162" y2="35" stroke="#4ADE80" strokeWidth="1.2" strokeDasharray="3 2" />
+          <text x="16" y="40" fill="#86EFAC" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">HEAD RESTRAINT</text>
+          <text x="16" y="51" fill="#CBD5E1" fontSize="6.5" fontFamily="Inter, sans-serif">Level with top of ears</text>
+
+          {/* Driver torso + steering wheel */}
+          <line x1="138" y1="60" x2="132" y2="108" stroke="#38BDF8" strokeWidth="6" strokeLinecap="round" />
+          <line x1="132" y1="108" x2="168" y2="116" stroke="#38BDF8" strokeWidth="6" strokeLinecap="round" />
+          <line x1="168" y1="116" x2="194" y2="132" stroke="#38BDF8" strokeWidth="5" strokeLinecap="round" />
+
+          {/* Steering column + wheel */}
+          <line x1="208" y1="76" x2="188" y2="86" stroke="#64748B" strokeWidth="4" />
+          <line x1="184" y1="66" x2="194" y2="104" stroke="#E2E8F0" strokeWidth="5" strokeLinecap="round" />
+          {/* Airbag zone */}
+          <circle cx="182" cy="85" r="9" fill="#EF4444" opacity="0.25" stroke="#F87171" strokeWidth="1.2" strokeDasharray="2 2" />
+
+          {/* 25 cm gap indicator */}
+          <line x1="139" y1="84" x2="182" y2="84" stroke="#FACC15" strokeWidth="2" />
+          <rect x="218" y="30" width="128" height="96" rx="8" fill="#1E293B" stroke="#334155" strokeWidth="1" />
+          <text x="230" y="50" fill="#FACC15" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">≥ 25 cm (10 in)</text>
+          <text x="230" y="62" fill="#E2E8F0" fontSize="7.4" fontFamily="Inter, sans-serif">Chest → Airbag centre</text>
+          <text x="230" y="84" fill="#38BDF8" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">LOW-OVERLAP MIRRORS</text>
+          <text x="230" y="96" fill="#E2E8F0" fontSize="7.2" fontFamily="Inter, sans-serif">Angle side mirrors slightly</text>
+          <text x="230" y="107" fill="#E2E8F0" fontSize="7.2" fontFamily="Inter, sans-serif">outward + shoulder-check!</text>
+        </svg>
+      ) : (
+        <div className="space-y-2.5 py-1">
+          {lights.map((l) => (
+            <div
+              key={l.tone}
+              className="rounded-xl border px-3.5 py-2.5 flex items-start gap-3"
+              style={{ backgroundColor: l.bg, borderColor: `${l.color}66` }}
+            >
+              <span className="w-3.5 h-3.5 rounded-full shrink-0 mt-1 shadow-sm" style={{ backgroundColor: l.color }} />
+              <div className="space-y-0.5">
+                <div className="font-mono text-xs font-bold" style={{ color: l.color }}>
+                  {l.tone}
+                </div>
+                <div className="text-xs text-slate-200 leading-relaxed">{l.items}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </DiagramShell>
+  );
+}
+
 // ==================== MASTER VISUAL ROUTER ====================
 export function VisualBlock({ kind }: { kind: Visual }) {
   switch (kind) {
@@ -3240,5 +3769,13 @@ export function VisualBlock({ kind }: { kind: Visual }) {
       return <WinterSkidDiagram />;
     case "steering":
       return <SteeringDiagram />;
+    case "truck":
+      return <TruckNoZoneDiagram />;
+    case "markings":
+      return <SpecializedMarkingsDiagram />;
+    case "impaired":
+      return <ImpairedBacDiagram />;
+    case "cockpit":
+      return <CockpitDashDiagram />;
   }
 }

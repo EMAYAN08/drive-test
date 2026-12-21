@@ -27,6 +27,15 @@ function ProhibitionOverlay() {
   );
 }
 
+function GreenCirclePlate({ children }: { children: ReactNode }) {
+  return (
+    <SquarePlate>
+      {children}
+      <circle cx="32" cy="32" r="21" fill="none" stroke={GREEN} strokeWidth="4.8" />
+    </SquarePlate>
+  );
+}
+
 function DiamondPlate({ fill = YELLOW, children }: { fill?: string; children: ReactNode }) {
   return (
     <>
@@ -249,8 +258,8 @@ export function SignFace({ id }: { id: string }) {
       return (
         <>
           <rect x="6" y="3" width="52" height="58" rx="5" fill="#FFFFFF" stroke={INK} strokeWidth="2.2" />
-          {/* Top prohibition circle with right-turn arrow */}
-          <g transform="translate(0 -7) scale(0.76)" style={{ transformOrigin: "32px 32px" }}>
+          {/* Top prohibition circle with right-turn arrow (pure SVG transform for Safari/cross-browser parity) */}
+          <g transform="translate(32 25) scale(0.76) translate(-32 -32)">
             <path d="M25 47 V29 Q25 25 29 25 H40" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" />
             <polygon points="48,25 37.5,18.5 37.5,31.5" fill={INK} />
             <circle cx="32" cy="32" r="22" fill="none" stroke={RED} strokeWidth="5.2" />
@@ -736,6 +745,211 @@ export function SignFace({ id }: { id: string }) {
           >
             H
           </text>
+        </>
+      );
+
+    // ==================== GREEN CIRCLE MANDATORY / PERMISSIVE ====================
+    case "straightonly":
+      return (
+        <GreenCirclePlate>
+          <line x1="32" y1="46" x2="32" y2="25" stroke={INK} strokeWidth="4.6" strokeLinecap="round" />
+          <polygon points="32,16.5 24.5,27 39.5,27" fill={INK} />
+        </GreenCirclePlate>
+      );
+
+    case "leftonly":
+      return (
+        <GreenCirclePlate>
+          <path d="M38 45 V30 Q38 25 33 25 H24.5" fill="none" stroke={INK} strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" />
+          <polygon points="16.5,25 26.5,18.5 26.5,31.5" fill={INK} />
+        </GreenCirclePlate>
+      );
+
+    case "rightonly":
+      return (
+        <GreenCirclePlate>
+          <path d="M26 45 V30 Q26 25 31 25 H39.5" fill="none" stroke={INK} strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" />
+          <polygon points="47.5,25 37.5,18.5 37.5,31.5" fill={INK} />
+        </GreenCirclePlate>
+      );
+
+    case "straightright":
+      return (
+        <GreenCirclePlate>
+          <line x1="26" y1="45.5" x2="26" y2="24" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+          <polygon points="26,16.5 20,25.5 32,25.5" fill={INK} />
+          <path d="M26 36 Q26 30 33 30 H39" fill="none" stroke={INK} strokeWidth="3.8" strokeLinecap="round" />
+          <polygon points="46.5,30 37.5,24.5 37.5,35.5" fill={INK} />
+        </GreenCirclePlate>
+      );
+
+    case "passpermitted":
+      return (
+        <GreenCirclePlate>
+          {/* Green-circle permissive passing: two vehicles separated by dashed passing lane */}
+          <line x1="32" y1="18" x2="32" y2="46" stroke={INK} strokeWidth="1.8" strokeDasharray="4 3" />
+          <g fill={INK}>
+            <rect x="17" y="29" width="11" height="9" rx="1.8" />
+            <path d="M18.6 29 L20.2 24.6 H24.8 L26.4 29 Z" />
+            <rect x="18.2" y="37.6" width="2.5" height="2.8" rx="0.7" />
+            <rect x="24.3" y="37.6" width="2.5" height="2.8" rx="0.7" />
+
+            <rect x="36" y="29" width="11" height="9" rx="1.8" />
+            <path d="M37.6 29 L39.2 24.6 H43.8 L45.4 29 Z" />
+            <rect x="37.2" y="37.6" width="2.5" height="2.8" rx="0.7" />
+            <rect x="43.3" y="37.6" width="2.5" height="2.8" rx="0.7" />
+          </g>
+          <path d="M22.5 22.5 Q22.5 18.5 27.5 18.5 H29" fill="none" stroke={GREEN} strokeWidth="2.4" strokeLinecap="round" />
+        </GreenCirclePlate>
+      );
+
+    // ==================== ADDITIONAL REGULATORY / LANE CONTROL ====================
+    case "busyield":
+      return (
+        <>
+          <rect x="5" y="4" width="54" height="56" rx="5" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+          {/* Mini red Yield triangle top-left */}
+          <polygon points="10,10 31,10 20.5,28" fill="#FFFFFF" stroke={RED} strokeWidth="3.2" strokeLinejoin="round" />
+          <text x="20.5" y="16.5" textAnchor="middle" fill={RED} fontSize="4.6" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            YIELD
+          </text>
+          {/* Transit bus silhouette top-right */}
+          <g fill={INK} transform="translate(33 10)">
+            <rect x="0" y="2" width="19" height="17" rx="3" />
+            <rect x="2.2" y="4.5" width="14.6" height="6.5" rx="1.2" fill="#FFFFFF" />
+            <circle cx="4.5" cy="14.5" r="1.4" fill="#FFFFFF" />
+            <circle cx="14.5" cy="14.5" r="1.4" fill="#FFFFFF" />
+            <rect x="2" y="19" width="3.5" height="2.5" rx="0.8" />
+            <rect x="13.5" y="19" width="3.5" height="2.5" rx="0.8" />
+          </g>
+          <line x1="9" y1="36" x2="55" y2="36" stroke="#CBD5E1" strokeWidth="1" />
+          <text x="32" y="45" textAnchor="middle" fill={INK} fontSize="7.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            YIELD TO
+          </text>
+          <text x="32" y="54" textAnchor="middle" fill={INK} fontSize="7.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            BUS (≤60)
+          </text>
+        </>
+      );
+
+    case "twowayturn":
+      return (
+        <SquarePlate>
+          {/* Left-turning arrows for both directions sharing the centre lane */}
+          <path d="M23 47 V33 Q23 26 16 26 H13" fill="none" stroke={INK} strokeWidth="3.6" strokeLinecap="round" />
+          <polygon points="9.5,26 16.5,21 16.5,31" fill={INK} />
+          <path d="M41 17 V31 Q41 38 48 38 H51" fill="none" stroke={INK} strokeWidth="3.6" strokeLinecap="round" />
+          <polygon points="54.5,38 47.5,33 47.5,43" fill={INK} />
+          <text x="32" y="16" textAnchor="middle" fill={INK} fontSize="5.6" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            ONLY
+          </text>
+          <text x="32" y="53" textAnchor="middle" fill={INK} fontSize="5.2" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            CENTRE LANE
+          </text>
+        </SquarePlate>
+      );
+
+    case "reservedlane":
+      return (
+        <>
+          <rect x="6" y="4" width="52" height="56" rx="5" fill={INK} />
+          <rect x="9" y="7" width="46" height="50" rx="3" fill="none" stroke="#FFFFFF" strokeWidth="1.6" />
+          {/* Authentic Canadian white diamond reserved lane marker */}
+          <polygon points="32,12 45,25 32,38 19,25" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinejoin="round" />
+          <text x="32" y="46.5" textAnchor="middle" fill="#FFFFFF" fontSize="6.6" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.4">
+            HOV / BUS
+          </text>
+          <text x="32" y="54" textAnchor="middle" fill="#CBD5E1" fontSize="5.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            ONLY
+          </text>
+        </>
+      );
+
+    // ==================== ADDITIONAL WARNING / ADVISORY / SCHOOL ====================
+    case "dividedends":
+      return (
+        <DiamondPlate>
+          {/* Canadian WA-14 Divided Highway Ends: rounded median island nose at BOTTOM; left down, right up */}
+          <path d="M29 48 V37 Q29 33 32 33 Q35 33 35 37 V48 Z" fill={INK} />
+          {/* Left opposing downward arrow starting near centre-top, curving left around bottom median nose */}
+          <path d="M25.5 18 V27 Q25.5 32 22.5 36 V42" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+          <polygon points="22.5,48 18,41 27,41" fill={INK} />
+          {/* Right upward arrow starting outside bottom median nose, curving inward toward centre-top */}
+          <path d="M41.5 46 V37 Q41.5 32 38.5 27 V22" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+          <polygon points="38.5,16 34,23 43,23" fill={INK} />
+        </DiamondPlate>
+      );
+
+    case "narrowbridge":
+      return (
+        <DiamondPlate>
+          {/* Converging bridge walls */}
+          <path d="M22 46 V37 L27 29 V18" fill="none" stroke={INK} strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M42 46 V37 L37 29 V18" fill="none" stroke={INK} strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="20" y1="22" x2="25" y2="22" stroke={INK} strokeWidth="2" />
+          <line x1="39" y1="22" x2="44" y2="22" stroke={INK} strokeWidth="2" />
+        </DiamondPlate>
+      );
+
+    case "advisory40":
+      return (
+        <>
+          <rect x="8" y="8" width="48" height="48" rx="5" fill={YELLOW} stroke={INK} strokeWidth="2.4" />
+          <rect x="11.2" y="11.2" width="41.6" height="41.6" rx="3" fill="none" stroke={INK} strokeWidth="1.2" />
+          <text
+            x="32"
+            y="38.5"
+            textAnchor="middle"
+            fill={INK}
+            fontSize="24"
+            fontWeight="700"
+            fontFamily="Space Grotesk, Inter, sans-serif"
+          >
+            40
+          </text>
+          <text
+            x="32"
+            y="49"
+            textAnchor="middle"
+            fill={INK}
+            fontSize="7.4"
+            fontWeight="700"
+            fontFamily="Space Grotesk, Inter, sans-serif"
+            letterSpacing="0.3"
+          >
+            km/h
+          </text>
+        </>
+      );
+
+    case "schoolcrosswalk":
+      return (
+        <>
+          <polygon
+            points="32,5 57,22 52,58 12,58 7,22"
+            fill={SCHOOL_YG}
+            stroke={INK}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="32,8.8 53.5,23.6 49.2,54.8 14.8,54.8 10.5,23.6"
+            fill="none"
+            stroke={INK}
+            strokeWidth="1.1"
+          />
+          {/* Crosswalk horizontal dashed lines */}
+          <line x1="16" y1="45" x2="48" y2="45" stroke={INK} strokeWidth="2.2" strokeDasharray="4.5 2.5" />
+          <line x1="16" y1="50.5" x2="48" y2="50.5" stroke={INK} strokeWidth="2.2" strokeDasharray="4.5 2.5" />
+          {/* Two children crossing */}
+          <g fill={INK} transform="translate(24, 32) scale(0.76)">
+            <circle cx="0" cy="-12" r="3.1" />
+            <path d="M-2 -8.2 L2.5 -8.2 L4.2 -1 L7.8 2.5 L6.2 4.2 L2.4 0.8 L1.8 5.2 L5.5 13 L2.8 13.8 L-0.5 7 L-3.4 13.8 L-6 12.8 L-2.4 3.5 L-2.8 -3 L-6.2 0.8 L-7.8 -1 L-3.4 -6.8 Z" />
+          </g>
+          <g fill={INK} transform="translate(39, 34.5) scale(0.62)">
+            <circle cx="0" cy="-12" r="3.2" />
+            <path d="M-2 -8.2 L2.5 -8.2 L4.2 -1 L7.8 2.5 L6.2 4.2 L2.4 0.8 L1.8 5.2 L5.5 13 L2.8 13.8 L-0.5 7 L-3.4 13.8 L-6 12.8 L-2.4 3.5 L-2.8 -3 L-6.2 0.8 L-7.8 -1 L-3.4 -6.8 Z" />
+          </g>
         </>
       );
 
