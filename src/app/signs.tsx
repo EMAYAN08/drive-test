@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ProvinceId } from "../data/provinceTypes";
 
 const RED = "#DC2626";
 const BLUE = "#0B5ED7";
@@ -85,10 +86,10 @@ function SpeedPlate({ value, bg = "#FFFFFF", fg = INK }: { value: string; bg?: s
       </text>
       <text
         x="32"
-        y="46.5"
+        y={value.length >= 3 ? "44.5" : "46.5"}
         textAnchor="middle"
         fill={fg}
-        fontSize="24"
+        fontSize={value.length >= 3 ? "18.5" : "24"}
         fontWeight="700"
         fontFamily="Space Grotesk, Inter, sans-serif"
       >
@@ -107,7 +108,7 @@ function PedestrianSilhouette({ x = 0, y = 0, scale = 1 }: { x?: number; y?: num
   );
 }
 
-export function SignFace({ id }: { id: string }) {
+export function SignFace({ id, province = "ns" }: { id: string; province?: ProvinceId }) {
   switch (id) {
     // ==================== REGULATORY ORDERS ====================
     case "stop":
@@ -194,8 +195,14 @@ export function SignFace({ id }: { id: string }) {
     case "speed30":
       return <SpeedPlate value="30" />;
 
+    case "speed40":
+      return <SpeedPlate value="40" />;
+
     case "speed":
       return <SpeedPlate value="50" />;
+
+    case "speed100":
+      return <SpeedPlate value="100" />;
 
     case "workspeed":
       return <SpeedPlate value="60" bg={ORANGE} fg={INK} />;
@@ -719,12 +726,12 @@ export function SignFace({ id }: { id: string }) {
           {/* Route shield badge */}
           <rect x="10" y="18" width="17" height="11" rx="2" fill="#FFFFFF" />
           <text x="18.5" y="26.2" textAnchor="middle" fill={INK} fontSize="7.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
-            111
+            {province === "on" ? "401" : "111"}
           </text>
           {/* Exit arrow top right */}
           <path d="M44 27 L51 20 M45.5 20 H51 V25.5" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           <text x="32" y="42.5" textAnchor="middle" fill="#FFFFFF" fontSize="8" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.3">
-            DARTMOUTH
+            {province === "on" ? "TORONTO" : "DARTMOUTH"}
           </text>
         </>
       );
@@ -826,8 +833,8 @@ export function SignFace({ id }: { id: string }) {
           <text x="32" y="45" textAnchor="middle" fill={INK} fontSize="7.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
             YIELD TO
           </text>
-          <text x="32" y="54" textAnchor="middle" fill={INK} fontSize="7.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
-            BUS (≤60)
+          <text x="32" y="54" textAnchor="middle" fill={INK} fontSize={province === "on" ? "6.6" : "7.8"} fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            {province === "on" ? "TRANSIT BUS" : "BUS (≤60)"}
           </text>
         </>
       );
@@ -953,6 +960,206 @@ export function SignFace({ id }: { id: string }) {
         </>
       );
 
+    // ==================== ONTARIO / TORONTO SIGNS ====================
+    case "pxo":
+      return (
+        <>
+          {/* Ontario Pedestrian Crossover (PXO) upright white/black plate */}
+          <rect x="10" y="3" width="44" height="58" rx="4" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+          <rect x="12.8" y="5.8" width="38.4" height="52.4" rx="2.2" fill="none" stroke={INK} strokeWidth="1" />
+          {/* Overhead bold X mark */}
+          <path d="M22 10 L42 26 M42 10 L22 26" stroke={INK} strokeWidth="4.4" strokeLinecap="round" />
+          {/* Pedestrian silhouette */}
+          <PedestrianSilhouette x={32} y={37} scale={0.86} />
+          {/* STOP bar */}
+          <rect x="14.5" y="49" width="35" height="9" rx="1.6" fill={INK} />
+          <text x="32" y="55.8" textAnchor="middle" fill="#FFFFFF" fontSize="6.7" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.5">
+            STOP
+          </text>
+        </>
+      );
+
+    case "nostanding":
+      return (
+        <>
+          {/* Toronto No Standing red/white curb plate (no explanatory text on face) */}
+          <rect x="11" y="3" width="42" height="58" rx="4" fill="#FFFFFF" stroke={RED} strokeWidth="2.6" />
+          <rect x="14" y="6" width="36" height="52" rx="2.2" fill="none" stroke={RED} strokeWidth="1.2" />
+          <text x="32" y="19.5" textAnchor="middle" fill={RED} fontSize="11.2" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            NO
+          </text>
+          <text x="32" y="32" textAnchor="middle" fill={RED} fontSize="7.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.1">
+            STANDING
+          </text>
+          <line x1="20" y1="45" x2="44" y2="45" stroke={RED} strokeWidth="2.8" strokeLinecap="round" />
+          <polygon points="15.5,45 22,40.5 22,49.5" fill={RED} />
+          <polygon points="48.5,45 42,40.5 42,49.5" fill={RED} />
+        </>
+      );
+
+    case "communitysafety":
+      return (
+        <>
+          <rect x="9" y="3" width="46" height="58" rx="4" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+          <rect x="12" y="6" width="40" height="52" rx="2.2" fill="none" stroke={INK} strokeWidth="1" />
+          <text x="32" y="17.5" textAnchor="middle" fill={INK} fontSize="6.1" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            COMMUNITY
+          </text>
+          <text x="32" y="27" textAnchor="middle" fill={INK} fontSize="8" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.2">
+            SAFETY
+          </text>
+          <text x="32" y="36" textAnchor="middle" fill={INK} fontSize="8" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.4">
+            ZONE
+          </text>
+          <rect x="13" y="40.5" width="38" height="16.5" rx="1.8" fill={INK} />
+          <text x="32" y="47.5" textAnchor="middle" fill="#FFFFFF" fontSize="5.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.3">
+            FINES
+          </text>
+          <text x="32" y="54.2" textAnchor="middle" fill="#FACC15" fontSize="5.2" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.2">
+            INCREASED
+          </text>
+        </>
+      );
+
+    case "hov":
+      return (
+        <>
+          {/* Ontario 400-series HOV 2+ regulatory plate */}
+          <rect x="9" y="3" width="46" height="58" rx="4" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+          <rect x="11.5" y="5.5" width="41" height="23" rx="2" fill={INK} />
+          <polygon points="32,8.5 41.5,17 32,25.5 22.5,17" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinejoin="round" />
+          <text x="32" y="39.5" textAnchor="middle" fill={INK} fontSize="11.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.5">
+            HOV
+          </text>
+          <rect x="19" y="43.5" width="26" height="12.5" rx="2.5" fill={GREEN} />
+          <text x="32" y="52.7" textAnchor="middle" fill="#FFFFFF" fontSize="9.2" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            2+
+          </text>
+        </>
+      );
+
+    case "streetcar":
+      return (
+        <DiamondPlate>
+          {/* Pantograph wires above streetcar */}
+          <path d="M27 21 L32 16 L37 21 M25 16 H39" fill="none" stroke={INK} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Streetcar front body */}
+          <rect x="23" y="21.5" width="18" height="19" rx="3" fill={INK} />
+          <rect x="25.5" y="24" width="13" height="7" rx="1.2" fill={YELLOW} />
+          <line x1="32" y1="24" x2="32" y2="31" stroke={INK} strokeWidth="1.2" />
+          <circle cx="32" cy="35.5" r="2.2" fill={YELLOW} />
+          {/* Twin steel rails underneath */}
+          <line x1="25" y1="41" x2="21" y2="48" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="39" y1="41" x2="43" y2="48" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="22" y1="44.5" x2="42" y2="44.5" stroke={INK} strokeWidth="1.4" />
+        </DiamondPlate>
+      );
+
+    case "hwy401":
+      return (
+        <>
+          {/* Authentic Ontario King's Highway crown shield */}
+          <path
+            d="M14 14 H50 V34 C50 47 41 55 32 59 C23 55 14 47 14 34 Z"
+            fill="#FFFFFF"
+            stroke={INK}
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path d="M17 17 H47 V33.5 C47 44.5 39.5 51.5 32 55.2 C24.5 51.5 17 44.5 17 33.5 Z" fill="none" stroke={INK} strokeWidth="1" />
+          {/* Crown silhouette sitting atop shield */}
+          <path
+            d="M21 15 L23 8 L27.5 11.5 L32 6.5 L36.5 11.5 L41 8 L43 15 Z"
+            fill="#FFFFFF"
+            stroke={INK}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <text x="32" y="25.5" textAnchor="middle" fill={INK} fontSize="5.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.4">
+            ONTARIO
+          </text>
+          <text x="32" y="42.5" textAnchor="middle" fill={INK} fontSize="16" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            401
+          </text>
+        </>
+      );
+
+    case "toll407":
+      return (
+        <>
+          {/* Highway 407 ETR Express Toll shield */}
+          <rect x="7" y="6" width="50" height="52" rx="7" fill={BLUE} stroke="#FFFFFF" strokeWidth="1.6" />
+          <rect x="9.5" y="8.5" width="45" height="47" rx="5" fill="none" stroke="#FACC15" strokeWidth="1.6" />
+          <rect x="12" y="11" width="40" height="10" rx="2" fill="#FACC15" />
+          <text x="32" y="18.6" textAnchor="middle" fill={INK} fontSize="6.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.5">
+            TOLL
+          </text>
+          <text x="32" y="38.5" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+            407
+          </text>
+          <text x="32" y="49.5" textAnchor="middle" fill="#FDE047" fontSize="8.8" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.8">
+            ETR
+          </text>
+        </>
+      );
+
+    case "edr":
+      return (
+        <>
+          {/* Ontario Emergency Detour Route (EDR) */}
+          <rect x="6" y="4" width="52" height="56" rx="5" fill="#1E293B" stroke={INK} strokeWidth="2.2" />
+          <rect x="9" y="7" width="46" height="50" rx="3" fill="none" stroke={YELLOW} strokeWidth="1.8" />
+          <rect x="11.5" y="10" width="41" height="11" rx="2" fill={YELLOW} />
+          <text x="32" y="17.8" textAnchor="middle" fill={INK} fontSize="5.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.2">
+            EMERG. DETOUR
+          </text>
+          <text x="32" y="38" textAnchor="middle" fill="#FFFFFF" fontSize="15" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.6">
+            EDR
+          </text>
+          <path d="M21 47 H37 V43 L46 49 L37 55 V51 H21 Z" fill={YELLOW} />
+        </>
+      );
+
+    case "nobikes":
+      return (
+        <SquarePlate>
+          {/* Crisp bicycle silhouette inside red prohibition overlay */}
+          <g fill="none" stroke={INK} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="22.5" cy="37.5" r="5.5" />
+            <circle cx="41.5" cy="37.5" r="5.5" />
+            <path d="M22.5 37.5 L29.5 28 H37.5 L41.5 37.5 M29.5 28 L31.5 37.5 H22.5 M36.5 24 H40 L37.5 28 M27.5 26 H31.5" />
+          </g>
+          <ProhibitionOverlay />
+        </SquarePlate>
+      );
+
+    case "snowroute":
+      return (
+        <>
+          <rect x="10" y="3" width="44" height="58" rx="4" fill="#FFFFFF" stroke={INK} strokeWidth="2.4" />
+          {/* Crisp blue snowflake glyph */}
+          <g transform="translate(32 16.5)" stroke={BLUE} strokeWidth="1.9" strokeLinecap="round">
+            <line x1="0" y1="-7.5" x2="0" y2="7.5" />
+            <line x1="-6.5" y1="-3.7" x2="6.5" y2="3.7" />
+            <line x1="-6.5" y1="3.7" x2="6.5" y2="-3.7" />
+            <circle cx="0" cy="0" r="2" fill={BLUE} stroke="none" />
+          </g>
+          <text x="32" y="31.5" textAnchor="middle" fill={INK} fontSize="7.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.3">
+            SNOW
+          </text>
+          <text x="32" y="39.5" textAnchor="middle" fill={INK} fontSize="7.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.3">
+            ROUTE
+          </text>
+          <rect x="13" y="43.5" width="38" height="14" rx="1.8" fill={RED} />
+          <text x="32" y="49.7" textAnchor="middle" fill="#FFFFFF" fontSize="5.4" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.2">
+            NO
+          </text>
+          <text x="32" y="55.6" textAnchor="middle" fill="#FFFFFF" fontSize="5.3" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.1">
+            PARKING
+          </text>
+        </>
+      );
+
     default:
       return (
         <SquarePlate>
@@ -964,7 +1171,17 @@ export function SignFace({ id }: { id: string }) {
   }
 }
 
-export function SignSvg({ id, size = 56, className = "" }: { id: string; size?: number; className?: string }) {
+export function SignSvg({
+  id,
+  size = 56,
+  className = "",
+  province = "ns",
+}: {
+  id: string;
+  size?: number;
+  className?: string;
+  province?: ProvinceId;
+}) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -973,7 +1190,7 @@ export function SignSvg({ id, size = 56, className = "" }: { id: string; size?: 
       className={`shrink-0 ${className}`}
       aria-hidden="true"
     >
-      <SignFace id={id} />
+      <SignFace id={id} province={province} />
     </svg>
   );
 }

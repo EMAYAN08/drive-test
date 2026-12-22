@@ -1,13 +1,15 @@
 import { AlertTriangle, Baby, Hash, Shield, WineOff } from "lucide-react";
-import {
-  bacLadder,
-  childRestraintStages,
-  demeritRows,
-  gdlThresholds,
-  keyNumbers,
-} from "../data/guide";
+import type { ProvincePack } from "../data/provinceTypes";
 
-export function QuickReference() {
+export function QuickReference({ province }: { province: ProvincePack }) {
+  const { quickRef } = province;
+  const {
+    bacLadder,
+    childRestraintStages,
+    demeritRows,
+    gdlThresholds,
+    keyNumbers,
+  } = quickRef;
   const toneClasses = {
     blue: "border-blue/25 bg-blue-soft/60 text-blue",
     critical: "border-critical/25 bg-critical-soft/70 text-critical",
@@ -23,10 +25,10 @@ export function QuickReference() {
             <Hash className="w-3.5 h-3.5" /> Quick Reference Sheet
           </span>
           <h2 className="text-xl md:text-2xl font-bold text-ink mt-0.5">
-            Key Nova Scotia Numbers &amp; Demerit Points
+            {quickRef.title}
           </h2>
         </div>
-        <span className="font-mono text-xs text-muted">2026 Traffic Safety Act</span>
+        <span className="font-mono text-xs text-muted">{quickRef.badge}</span>
       </div>
 
       {/* Key Numbers Grid */}
@@ -55,10 +57,10 @@ export function QuickReference() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-bold text-ink">
               <Baby className="w-4 h-4 text-blue" />
-              Child Restraint Stages (Oct 19, 2026)
+              {quickRef.childHeading}
             </div>
             <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              &lt;16 Driver Resp.
+              {quickRef.childBadge}
             </span>
           </div>
           <div className="space-y-2">
@@ -82,7 +84,7 @@ export function QuickReference() {
         <div className="rounded-xl border border-line bg-paper/70 p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-ink">
             <WineOff className="w-4 h-4 text-critical" />
-            BAC &amp; Impaired Driving Ladder
+            {quickRef.bacHeading}
           </div>
           <div className="space-y-2">
             {bacLadder.map((b) => (
@@ -114,7 +116,7 @@ export function QuickReference() {
         <div className="lg:col-span-3 space-y-2.5">
           <div className="flex items-center gap-2 text-sm font-bold text-ink">
             <AlertTriangle className="w-4 h-4 text-critical" />
-            Common Nova Scotia Demerit Offences (2-Year Record)
+            {quickRef.demeritHeading}
           </div>
           <div className="rounded-xl border border-line overflow-hidden bg-card">
             <table className="w-full text-left text-xs md:text-sm border-collapse">
@@ -156,15 +158,21 @@ export function QuickReference() {
             </table>
           </div>
           <p className="text-[11px] text-muted leading-snug">
-            Summary study guide only — always verify current offence-by-offence demerit schedules and fines under the 2026 Traffic Safety Act directly with Access Nova Scotia / RMV.
+            {quickRef.disclaimer}
           </p>
         </div>
 
         <div className="lg:col-span-2 space-y-2.5">
           <div className="flex items-center gap-2 text-sm font-bold text-ink">
             <Shield className="w-4 h-4 text-blue" />
-            GDL Suspension Thresholds
+            {quickRef.thresholdHeading}
           </div>
+          {quickRef.noviceEscalatingNote && (
+            <div className="rounded-xl border border-critical/30 bg-critical-soft/60 p-3 text-xs text-body leading-relaxed">
+              <strong className="text-critical">Escalating Sanctions: </strong>
+              {quickRef.noviceEscalatingNote}
+            </div>
+          )}
           <div className="space-y-2.5">
             {gdlThresholds.map((g) => (
               <div key={g.stage} className="rounded-xl border border-line bg-paper/70 p-3.5 space-y-1">

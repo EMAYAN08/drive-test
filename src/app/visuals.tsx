@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode, type RefObject } from "react";
 import type { Visual } from "../data/guide";
+import type { ProvinceId } from "../data/provinceTypes";
 import { SignSvg } from "./signs";
 import {
   MotionPathCar,
@@ -1130,9 +1131,10 @@ function LinesDiagram() {
   );
 }
 
-// ==================== 5. ANIMATED TRAFFIC LIGHTS + NS FLASHING GREEN + BRIDGE LANES ====================
-function LightsDiagram() {
+// ==================== 5. ANIMATED TRAFFIC LIGHTS + NS FLASHING GREEN / ON GREEN ARROW & TTC ====================
+function LightsDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
   const uid = useId().replace(/:/g, "");
+  const isOn = provinceId === "on";
   const [lamp, setLamp] = useState<"red" | "green" | "amber">("green");
   const pb = useDiagramPlayback(true);
 
@@ -1144,11 +1146,24 @@ function LightsDiagram() {
     <DiagramShell
       containerRef={pb.containerRef}
       paused={!pb.active}
-      label="Signals · Standard Stack, NS Flashing Green & Bridge Lanes"
+      label={
+        isOn
+          ? "Signals · Standard Stack, Green Arrow & TTC Signal"
+          : "Signals · Standard Stack, NS Flashing Green & Bridge Lanes"
+      }
       headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="traffic signals animation" />}
-      footer="Nova Scotia’s flashing green holds opposing traffic on RED — a protected advance left/straight/right phase."
+      footer={
+        isOn
+          ? "Ontario uses a green arrow for protected turns and a white vertical bar (|) for TTC streetcar priority while cars hold on red."
+          : "Nova Scotia’s flashing green holds opposing traffic on RED — a protected advance left/straight/right phase."
+      }
     >
-      <svg viewBox="0 0 360 175" className="w-full h-auto block" role="img" aria-label="Traffic signal meanings in Nova Scotia">
+      <svg
+        viewBox="0 0 360 175"
+        className="w-full h-auto block"
+        role="img"
+        aria-label={isOn ? "Traffic signal meanings in Ontario" : "Traffic signal meanings in Nova Scotia"}
+      >
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="175" rx="8" fill="#0F172A" />
 
@@ -1168,61 +1183,119 @@ function LightsDiagram() {
           Red top · Green bottom
         </text>
 
-        {/* 2. NS Flashing Green */}
+        {/* 2. NS Flashing Green OR Ontario Green Left Arrow */}
         <rect x="122" y="14" width="118" height="147" rx="8" fill="#1E293B" stroke="#22C55E" strokeWidth="1.2" />
-        <g className="anim-ns-green">
-          <circle cx="152" cy="52" r="18" fill="#22C55E" opacity="0.25" />
-          <circle cx="152" cy="52" r="11" fill="#22C55E" stroke="#BBF7D0" strokeWidth="1.8" />
-          <g stroke="#4ADE80" strokeWidth="2" strokeLinecap="round">
-            <line x1="152" y1="26" x2="152" y2="32" />
-            <line x1="152" y1="72" x2="152" y2="78" />
-            <line x1="128" y1="52" x2="134" y2="52" />
-            <line x1="170" y1="52" x2="176" y2="52" />
-          </g>
-        </g>
-        <path
-          d="M214 78 V52 Q214 44 204 44 H192"
-          fill="none"
-          stroke="#4ADE80"
-          strokeWidth="3"
-          strokeDasharray="6 4"
-          className="anim-dash"
-          markerEnd={`url(#${uid}-green)`}
-        />
-        <text x="181" y="102" textAnchor="middle" fill="#4ADE80" fontSize="9.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
-          NS FLASHING GREEN
-        </text>
-        <text x="181" y="118" textAnchor="middle" fill="#E2E8F0" fontSize="8.2" fontFamily="Inter, sans-serif">
-          Opposing traffic has RED
-        </text>
-        <text x="181" y="132" textAnchor="middle" fill="#CBD5E1" fontSize="8" fontFamily="Inter, sans-serif">
-          Protected Left / Straight
-        </text>
-        <text x="181" y="148" textAnchor="middle" fill="#94A3B8" fontSize="7.5" fontFamily="JetBrains Mono, monospace">
-          (Still scan crosswalks!)
-        </text>
+        {isOn ? (
+          <>
+            <rect x="137" y="30" width="32" height="44" rx="6" fill="#020617" stroke="#475569" strokeWidth="1.3" />
+            <g className="anim-pulse">
+              <circle cx="153" cy="52" r="14" fill="#22C55E" opacity="0.22" />
+            </g>
+            <path d="M161 52 H147" stroke="#4ADE80" strokeWidth="3.6" strokeLinecap="round" />
+            <polygon points="141,52 150,45 150,59" fill="#4ADE80" />
+            <path
+              d="M214 78 V52 Q214 44 204 44 H192"
+              fill="none"
+              stroke="#4ADE80"
+              strokeWidth="3"
+              strokeDasharray="6 4"
+              className="anim-dash"
+              markerEnd={`url(#${uid}-green)`}
+            />
+            <text x="181" y="102" textAnchor="middle" fill="#4ADE80" fontSize="9.2" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+              GREEN LEFT ARROW
+            </text>
+            <text x="181" y="118" textAnchor="middle" fill="#E2E8F0" fontSize="8.2" fontFamily="Inter, sans-serif">
+              Opposing traffic has RED
+            </text>
+            <text x="181" y="132" textAnchor="middle" fill="#CBD5E1" fontSize="8" fontFamily="Inter, sans-serif">
+              Protected Left Advance
+            </text>
+            <text x="181" y="148" textAnchor="middle" fill="#94A3B8" fontSize="7.5" fontFamily="JetBrains Mono, monospace">
+              (Scan crosswalks!)
+            </text>
+          </>
+        ) : (
+          <>
+            <g className="anim-ns-green">
+              <circle cx="152" cy="52" r="18" fill="#22C55E" opacity="0.25" />
+              <circle cx="152" cy="52" r="11" fill="#22C55E" stroke="#BBF7D0" strokeWidth="1.8" />
+              <g stroke="#4ADE80" strokeWidth="2" strokeLinecap="round">
+                <line x1="152" y1="26" x2="152" y2="32" />
+                <line x1="152" y1="72" x2="152" y2="78" />
+                <line x1="128" y1="52" x2="134" y2="52" />
+                <line x1="170" y1="52" x2="176" y2="52" />
+              </g>
+            </g>
+            <path
+              d="M214 78 V52 Q214 44 204 44 H192"
+              fill="none"
+              stroke="#4ADE80"
+              strokeWidth="3"
+              strokeDasharray="6 4"
+              className="anim-dash"
+              markerEnd={`url(#${uid}-green)`}
+            />
+            <text x="181" y="102" textAnchor="middle" fill="#4ADE80" fontSize="9.5" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+              NS FLASHING GREEN
+            </text>
+            <text x="181" y="118" textAnchor="middle" fill="#E2E8F0" fontSize="8.2" fontFamily="Inter, sans-serif">
+              Opposing traffic has RED
+            </text>
+            <text x="181" y="132" textAnchor="middle" fill="#CBD5E1" fontSize="8" fontFamily="Inter, sans-serif">
+              Protected Left / Straight
+            </text>
+            <text x="181" y="148" textAnchor="middle" fill="#94A3B8" fontSize="7.5" fontFamily="JetBrains Mono, monospace">
+              (Still scan crosswalks!)
+            </text>
+          </>
+        )}
 
-        {/* 3. Reversible Overhead Lane Control */}
+        {/* 3. NS Bridge Reversible Lanes OR Ontario TTC Transit Priority Signal */}
         <rect x="252" y="14" width="94" height="147" rx="8" fill="#1E293B" stroke="#334155" strokeWidth="1" />
-        <rect x="262" y="34" width="74" height="44" rx="5" fill="#020617" stroke="#475569" strokeWidth="1.4" />
-        <line x1="299" y1="38" x2="299" y2="74" stroke="#334155" strokeWidth="1.2" />
-        <path d="M271 45 L289 65 M289 45 L271 65" stroke="#EF4444" strokeWidth="3.6" strokeLinecap="round" className="anim-pulse" />
-        <g className="anim-chevron-down">
-          <line x1="318" y1="44" x2="318" y2="59" stroke="#22C55E" strokeWidth="3.6" strokeLinecap="round" />
-          <polygon points="318,67 310,56 326,56" fill="#22C55E" />
-        </g>
-        <text x="299" y="102" textAnchor="middle" fill="#F8FAFC" fontSize="9" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
-          BRIDGE LANES
-        </text>
-        <text x="299" y="118" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontFamily="JetBrains Mono, monospace">
-          RED X = CLOSED
-        </text>
-        <text x="299" y="132" textAnchor="middle" fill="#86EFAC" fontSize="8" fontFamily="JetBrains Mono, monospace">
-          GREEN ↓ = OPEN
-        </text>
-        <text x="299" y="148" textAnchor="middle" fill="#94A3B8" fontSize="7.5" fontFamily="Inter, sans-serif">
-          Macdonald Bridge
-        </text>
+        {isOn ? (
+          <>
+            <rect x="281" y="24" width="36" height="58" rx="6" fill="#020617" stroke="#475569" strokeWidth="1.4" />
+            {/* White vertical bar (TTC proceed) */}
+            <rect x="295.5" y="31" width="7" height="22" rx="2.5" fill="#FFFFFF" className="anim-pulse" />
+            {/* Red stop lamp below for cars */}
+            <circle cx="299" cy="68" r="8.5" fill="#EF4444" />
+            <text x="299" y="102" textAnchor="middle" fill="#F8FAFC" fontSize="8.6" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+              TTC SIGNAL
+            </text>
+            <text x="299" y="118" textAnchor="middle" fill="#FFFFFF" fontSize="7.6" fontFamily="JetBrains Mono, monospace">
+              WHITE | = TRAM GO
+            </text>
+            <text x="299" y="132" textAnchor="middle" fill="#FCA5A5" fontSize="7.6" fontFamily="JetBrains Mono, monospace">
+              CARS HOLD ON RED
+            </text>
+            <text x="299" y="148" textAnchor="middle" fill="#94A3B8" fontSize="7.4" fontFamily="Inter, sans-serif">
+              Transit Priority
+            </text>
+          </>
+        ) : (
+          <>
+            <rect x="262" y="34" width="74" height="44" rx="5" fill="#020617" stroke="#475569" strokeWidth="1.4" />
+            <line x1="299" y1="38" x2="299" y2="74" stroke="#334155" strokeWidth="1.2" />
+            <path d="M271 45 L289 65 M289 45 L271 65" stroke="#EF4444" strokeWidth="3.6" strokeLinecap="round" className="anim-pulse" />
+            <g className="anim-chevron-down">
+              <line x1="318" y1="44" x2="318" y2="59" stroke="#22C55E" strokeWidth="3.6" strokeLinecap="round" />
+              <polygon points="318,67 310,56 326,56" fill="#22C55E" />
+            </g>
+            <text x="299" y="102" textAnchor="middle" fill="#F8FAFC" fontSize="9" fontWeight="700" fontFamily="Space Grotesk, sans-serif">
+              BRIDGE LANES
+            </text>
+            <text x="299" y="118" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontFamily="JetBrains Mono, monospace">
+              RED X = CLOSED
+            </text>
+            <text x="299" y="132" textAnchor="middle" fill="#86EFAC" fontSize="8" fontFamily="JetBrains Mono, monospace">
+              GREEN ↓ = OPEN
+            </text>
+            <text x="299" y="148" textAnchor="middle" fill="#94A3B8" fontSize="7.5" fontFamily="Inter, sans-serif">
+              Macdonald Bridge
+            </text>
+          </>
+        )}
       </svg>
     </DiagramShell>
   );
@@ -1318,17 +1391,26 @@ export function HandsDiagram() {
 }
 
 // ==================== 7. ANIMATED SCHOOL BUS (UNDIVIDED VS DIVIDED) ====================
-function BusDiagram() {
+function BusDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
   const uid = useId().replace(/:/g, "");
+  const isOn = provinceId === "on";
   const pb = useDiagramPlayback(true);
 
   return (
     <DiagramShell
       containerRef={pb.containerRef}
       paused={!pb.active}
-      label="School Bus Flashing Red Lights · Undivided vs Divided"
+      label={
+        isOn
+          ? "School Bus Flashing Red Lights · ≥ 20 m Behind"
+          : "School Bus Flashing Red Lights · Undivided vs Divided"
+      }
       headerRight={<PlayPauseControl playing={pb.playing} onToggle={pb.toggle} label="school bus animation" />}
-      footer="Stop BOTH ways on any undivided road. Only traffic across a physical raised median may proceed with caution."
+      footer={
+        isOn
+          ? "Behind: stop ≥ 20 m back. Front: stop safely before reaching bus. Opposite side exempt ONLY with physical median (6 pts, $400–$2,000)."
+          : "Stop BOTH ways on any undivided road. Only traffic across a physical raised median may proceed with caution."
+      }
     >
       <svg viewBox="0 0 360 186" className="w-full h-auto block" role="img" aria-label="School bus stopping rules on undivided and divided highways">
         <ArrowMarkers idPrefix={uid} />
@@ -1350,9 +1432,18 @@ function BusDiagram() {
         </g>
         <rect x="182" y="48" width="12" height="7" rx="1.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="0.8" />
         {/* Stopped cars */}
-        <CarSprite x={92} y={66} angle={90} scale={0.78} tone="ego" />
-        <line x1="122" y1="54" x2="122" y2="80" stroke="#EF4444" strokeWidth="2.5" />
-        <text x="92" y="83" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
+        <CarSprite x={isOn ? 72 : 92} y={66} angle={90} scale={0.78} tone="ego" />
+        <line x1={isOn ? 102 : 122} y1="54" x2={isOn ? 102 : 122} y2="80" stroke="#EF4444" strokeWidth="2.5" />
+        {isOn && (
+          <g>
+            <line x1="104" y1="66" x2="148" y2="66" stroke="#FACC15" strokeWidth="1.6" strokeDasharray="3 2" />
+            <rect x="108" y="55" width="34" height="12" rx="3" fill="#0F172A" opacity="0.95" />
+            <text x="125" y="63.5" textAnchor="middle" fill="#FDE047" fontSize="6.8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ≥ 20 m
+            </text>
+          </g>
+        )}
+        <text x={isOn ? 72 : 92} y="83" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
         <CarSprite x={268} y={34} angle={-90} scale={0.78} tone="ego" />
         <line x1="238" y1="22" x2="238" y2="48" stroke="#EF4444" strokeWidth="2.5" />
         <text x="268" y="21" textAnchor="middle" fill="#FCA5A5" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">STOP</text>
@@ -1393,7 +1484,8 @@ function BusDiagram() {
 }
 
 // ==================== 8. INTERACTIVE STOPPING DISTANCES (DRY / WET / ICE) ====================
-function DistanceDiagram() {
+function DistanceDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
+  const isOn = provinceId === "on";
   const surfaces = ["dry", "wet", "ice"] as const;
   const [surface, setSurface] = useState<(typeof surfaces)[number]>("dry");
   const pb = useDiagramPlayback(false);
@@ -1443,7 +1535,11 @@ function DistanceDiagram() {
           ))}
         </div>
       }
-      footer="2026 NS dry baselines: 63 m / 140 m / 205 m / 246 m. Chart bars scale to 3.2× packed snow; black ice can multiply braking up to 10×."
+      footer={
+        isOn
+          ? "Dry baselines (reaction + braking): 63 m / 140 m / 205 m / 246 m (50 / 80 / 100 / 110 km/h). Wet ~1.8–2×, snow ~3×, black ice up to 10×."
+          : "2026 NS dry baselines: 63 m / 140 m / 205 m / 246 m. Chart bars scale to 3.2× packed snow; black ice can multiply braking up to 10×."
+      }
     >
       <div className="space-y-3 py-1">
         <div className="flex items-center gap-4 text-[11px] font-mono">
@@ -1535,9 +1631,10 @@ function SecondsDiagram() {
   );
 }
 
-// ==================== 10. ANIMATED 100-SERIES HIGHWAY MERGE ====================
-function MergeDiagram() {
+// ==================== 10. ANIMATED 100-SERIES / 400-SERIES HIGHWAY MERGE ====================
+function MergeDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
   const uid = useId().replace(/:/g, "");
+  const isOn = provinceId === "on";
   const [resetCount, setResetCount] = useState(0);
   const pb = useDiagramPlayback(true);
 
@@ -1547,7 +1644,11 @@ function MergeDiagram() {
     <DiagramShell
       containerRef={pb.containerRef}
       paused={!pb.active}
-      label="100-Series Highway · Acceleration Merge & Exit Ramp"
+      label={
+        isOn
+          ? "400-Series Highway · Acceleration Merge & Exit Ramp"
+          : "100-Series Highway · Acceleration Merge & Exit Ramp"
+      }
       headerRight={
         <PlayPauseControl
           playing={pb.playing}
@@ -1559,7 +1660,11 @@ function MergeDiagram() {
           label="highway merge animation"
         />
       }
-      footer="Match 100–110 km/h ON the acceleration ramp, never cross the painted gore zone, and brake only on the off-ramp."
+      footer={
+        isOn
+          ? "Match 100 km/h (110 km/h designated corridors) ON the acceleration lane; never cross painted gore stripes; brake only on the off-ramp."
+          : "Match 100–110 km/h ON the acceleration ramp, never cross the painted gore zone, and brake only on the off-ramp."
+      }
     >
       <svg viewBox="0 0 360 156" className="w-full h-auto block" role="img" aria-label="Highway merge and exit diagram">
         <ArrowMarkers idPrefix={uid} />
@@ -1814,13 +1919,37 @@ function StallDiagram() {
 }
 
 // ==================== 14. NO-STOPPING STATUTORY DISTANCES MAP ====================
-function ParkBanDiagram() {
+function ParkBanDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
+  const isOn = provinceId === "on";
+  const cardsData = isOn
+    ? [
+        { d: "3 m", l: "Hydrant · 6m Entr.", x: 0, w: 86 },
+        { d: "9 m", l: "Unctrl. Corner", x: 92, w: 74 },
+        { d: "15 m", l: "Signal / Rail", x: 172, w: 78 },
+        { d: "100/125 m", l: "Bridge / Rural", x: 256, w: 84 },
+      ]
+    : [
+        { d: "5 m", l: "Hydrant / Crosswalk", x: 0, w: 86 },
+        { d: "7.5 m", l: "Corner", x: 92, w: 72 },
+        { d: "10 m", l: "Stop / Signal", x: 170, w: 82 },
+        { d: "15 m", l: "Railway Rail", x: 258, w: 82 },
+      ];
+
   return (
     <DiagramShell
-      label="Statutory No-Stopping Zones (Even Without Signs)"
-      footer="Memorize the ladder: 5 m hydrant/crosswalk · 7.5 m corner · 10 m stop/signal · 15 m railway rail · ≤ 30 cm curb."
+      label={isOn ? "Ontario Statutory Parking Bans (Even Without Signs)" : "Statutory No-Stopping Zones (Even Without Signs)"}
+      footer={
+        isOn
+          ? "Ontario ladder: 3 m hydrant · 6 m entrance · 9 m uncontrolled corner · 15 m signal/rail · 100 m bridge/tunnel · 125 m rural clear view · ≤ 30 cm curb."
+          : "Memorize the ladder: 5 m hydrant/crosswalk · 7.5 m corner · 10 m stop/signal · 15 m railway rail · ≤ 30 cm curb."
+      }
     >
-      <svg viewBox="0 0 360 176" className="w-full h-auto block" role="img" aria-label="Nova Scotia statutory no-stopping distances">
+      <svg
+        viewBox="0 0 360 176"
+        className="w-full h-auto block"
+        role="img"
+        aria-label={isOn ? "Ontario statutory parking ban distances" : "Nova Scotia statutory no-stopping distances"}
+      >
         <rect x="0" y="0" width="360" height="176" rx="8" fill="#1E293B" />
 
         <rect x="0" y="26" width="360" height="62" fill="#0F172A" />
@@ -1832,7 +1961,7 @@ function ParkBanDiagram() {
 
         <rect x="88" y="76" width="84" height="12" fill="#DC2626" opacity="0.88" />
         <text x="130" y="85" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          5m / 7.5m / 10m
+          {isOn ? "3m / 9m / 15m" : "5m / 7.5m / 10m"}
         </text>
 
         <rect x="174" y="76" width="86" height="12" fill="#15803D" opacity="0.88" />
@@ -1849,18 +1978,13 @@ function ParkBanDiagram() {
         </text>
 
         <g transform="translate(10 108)">
-          {[
-            { d: "5 m", l: "Hydrant / Crosswalk", x: 0 },
-            { d: "7.5 m", l: "Corner", x: 92 },
-            { d: "10 m", l: "Stop / Signal", x: 170 },
-            { d: "15 m", l: "Railway Rail", x: 258 },
-          ].map((b) => (
+          {cardsData.map((b) => (
             <g key={b.d} transform={`translate(${b.x} 0)`}>
-              <rect x="0" y="0" width={b.x === 0 ? 86 : b.x === 92 ? 72 : 82} height="52" rx="6" fill="#0F172A" stroke="#DC2626" strokeWidth="1" />
-              <text x="8" y="21" fill="#F87171" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              <rect x="0" y="0" width={b.w} height="52" rx="6" fill="#0F172A" stroke="#DC2626" strokeWidth="1" />
+              <text x="8" y="21" fill="#F87171" fontSize={b.d.length > 6 ? "10" : "12"} fontWeight="700" fontFamily="JetBrains Mono, monospace">
                 {b.d}
               </text>
-              <text x="8" y="38" fill="#CBD5E1" fontSize="8" fontFamily="Inter, sans-serif">
+              <text x="8" y="38" fill="#CBD5E1" fontSize="7.8" fontFamily="Inter, sans-serif">
                 {b.l}
               </text>
             </g>
@@ -1872,40 +1996,80 @@ function ParkBanDiagram() {
 }
 
 // ==================== 15. PARKING SIGN COMPARISON ====================
-function ParkCompareDiagram() {
-  const cols = [
-    {
-      id: "nopark",
-      title: "No Parking",
-      tag: "Brief drop-off OK",
-      tone: "text-amber-300",
-      desc: "Do not leave vehicle. Momentary stop only to load/unload passengers.",
-    },
-    {
-      id: "nostop",
-      title: "No Stopping",
-      tag: "Zero stops allowed",
-      tone: "text-rose-400",
-      desc: "Do NOT stop for any reason — not even 3 seconds — except traffic/safety.",
-    },
-    {
-      id: "accessible",
-      title: "Accessible Only",
-      tag: "Permit mandatory",
-      tone: "text-sky-300",
-      desc: "Valid provincial permit must be displayed on dash. Heavy fine without.",
-    },
-  ];
+function ParkCompareDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
+  const isOn = provinceId === "on";
+  const cols = isOn
+    ? [
+        {
+          id: "nopark",
+          title: "No Parking",
+          tag: "Passengers / goods",
+          tone: "text-amber-300",
+          desc: "No unattended parking. Brief attended stops for passengers OR goods OK.",
+        },
+        {
+          id: "nostanding",
+          title: "No Standing",
+          tag: "Passengers ONLY",
+          tone: "text-orange-300",
+          desc: "Momentary passenger drop-off/pick-up ONLY — no goods or waiting.",
+        },
+        {
+          id: "nostop",
+          title: "No Stopping",
+          tag: "Zero stops allowed",
+          tone: "text-rose-400",
+          desc: "Do NOT stop for any reason except traffic controls, police, or safety.",
+        },
+        {
+          id: "accessible",
+          title: "Accessible Only",
+          tag: "Permit required",
+          tone: "text-sky-300",
+          desc: "Valid Ontario Accessible Parking Permit must be displayed.",
+        },
+      ]
+    : [
+        {
+          id: "nopark",
+          title: "No Parking",
+          tag: "Brief drop-off OK",
+          tone: "text-amber-300",
+          desc: "Do not leave vehicle. Momentary stop only to load/unload passengers.",
+        },
+        {
+          id: "nostop",
+          title: "No Stopping",
+          tag: "Zero stops allowed",
+          tone: "text-rose-400",
+          desc: "Do NOT stop for any reason — not even 3 seconds — except traffic/safety.",
+        },
+        {
+          id: "accessible",
+          title: "Accessible Only",
+          tag: "Permit mandatory",
+          tone: "text-sky-300",
+          desc: "Valid provincial permit must be displayed on dash. Heavy fine without.",
+        },
+      ];
   return (
     <DiagramShell
-      label="Parking Sign Comparison · Authentic Canadian Signs"
-      footer="Never confuse the slashed P (No Parking) with the slashed red octagon (No Stopping — RB-55)."
+      label={
+        isOn
+          ? "Toronto 3-Tier Curb Signs & Accessible Parking"
+          : "Parking Sign Comparison · Authentic Canadian Signs"
+      }
+      footer={
+        isOn
+          ? "Three distinct Toronto rules: No Parking (passengers or goods) · No Standing (passengers ONLY) · No Stopping (zero stops)."
+          : "Never confuse the slashed P (No Parking) with the slashed red octagon (No Stopping — RB-55)."
+      }
     >
-      <div className="grid grid-cols-3 gap-2">
+      <div className={isOn ? "grid grid-cols-2 sm:grid-cols-4 gap-2" : "grid grid-cols-3 gap-2"}>
         {cols.map((c) => (
           <div key={c.id} className="rounded-lg bg-slate-900/95 border border-slate-700/80 p-2.5 flex flex-col items-center text-center">
             <div className="mb-2 bg-white/5 p-1.5 rounded-lg">
-              <SignSvg id={c.id} size={46} />
+              <SignSvg id={c.id} size={46} province={provinceId} />
             </div>
             <div className="text-xs font-bold text-white font-display">{c.title}</div>
             <div className={`text-[10px] font-mono font-semibold mt-0.5 ${c.tone}`}>{c.tag}</div>
@@ -1917,29 +2081,49 @@ function ParkCompareDiagram() {
   );
 }
 
-// ==================== 16. NOVA SCOTIA SPEED PLATES ====================
-function SpeedDiagram() {
-  const plates = [
-    { val: "30", label: "School Zone", sub: "Kids within 30 m", bg: "bg-white text-slate-950 border-slate-900" },
-    { val: "40", label: "Halifax Local", sub: "Posted calm streets", bg: "bg-white text-slate-950 border-slate-900" },
-    { val: "50", label: "Urban Default", sub: "Unposted / School >50", bg: "bg-white text-slate-950 border-slate-900" },
-    { val: "60", label: "Move Over", sub: "Flashing emergency", bg: "bg-white text-slate-950 border-slate-900" },
-    { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-slate-950 border-slate-900" },
-    { val: "100", label: "100-Series", sub: "100–110 km/h posted", bg: "bg-white text-slate-950 border-slate-900" },
-    { val: "60", label: "Work Zone", sub: "Orange · fines 2×", bg: "bg-[#F97316] text-slate-950 border-slate-900" },
-  ];
+// ==================== 16. NOVA SCOTIA / ONTARIO SPEED PLATES ====================
+function SpeedDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
+  const isOn = provinceId === "on";
+  const plates = isOn
+    ? [
+        { val: "30", label: "Toronto Local", sub: "Posted residential", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "40", label: "Arterial / School", sub: "Posted municipal sign", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "50", label: "Urban Default", sub: "Unposted cities/towns", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "100", label: "400-Series", sub: "Standard posted max", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "110", label: "Designated 400", sub: "401/402/404/406/416/417/QEW", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "60", label: "Work Zone", sub: "Orange · workers = 2×", bg: "bg-[#F97316] text-slate-950 border-slate-900" },
+        { val: "40+", label: "Stunt Driving", sub: "40+ <80 · 50+ ≥80 · ≥150", bg: "bg-[#DC2626] text-white border-red-300" },
+      ]
+    : [
+        { val: "30", label: "School Zone", sub: "Kids within 30 m", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "40", label: "Halifax Local", sub: "Posted calm streets", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "50", label: "Urban Default", sub: "Unposted / School >50", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "60", label: "Move Over", sub: "Flashing emergency", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "80", label: "Rural Default", sub: "Unposted highway", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "100", label: "100-Series", sub: "100–110 km/h posted", bg: "bg-white text-slate-950 border-slate-900" },
+        { val: "60", label: "Work Zone", sub: "Orange · fines 2×", bg: "bg-[#F97316] text-slate-950 border-slate-900" },
+      ];
 
   return (
     <DiagramShell
-      label="Nova Scotia Speed Limits · Posted & Default Ceilings"
-      footer="Signs set the legal maximum under ideal dry weather — always reduce speed for fog, rain, or snow."
+      label={
+        isOn
+          ? "Ontario Speed Limits · Posted & Default Ceilings"
+          : "Nova Scotia Speed Limits · Posted & Default Ceilings"
+      }
+      footer={
+        isOn
+          ? "No single provincial school-zone speed — obey posted municipal signs. CSZ & work zones (workers present) DOUBLE fines."
+          : "Signs set the legal maximum under ideal dry weather — always reduce speed for fog, rain, or snow."
+      }
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {plates.map((p) => (
           <div key={p.label} className="rounded-lg bg-slate-900/90 border border-slate-700/70 p-2 flex items-center gap-2.5">
             <div className={`w-10 h-12 shrink-0 rounded border-2 flex flex-col items-center justify-center leading-none ${p.bg}`}>
-              <span className="text-[6px] font-bold tracking-wider">MAX</span>
-              <span className="font-display text-base font-bold mt-0.5">{p.val}</span>
+              <span className="text-[6px] font-bold tracking-wider">{p.val === "40+" ? "STUNT" : "MAX"}</span>
+              <span className={`font-display font-bold mt-0.5 ${p.val.length >= 3 ? "text-xs" : "text-base"}`}>{p.val}</span>
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-white truncate">{p.label}</div>
@@ -2155,8 +2339,9 @@ function RightOfWayDiagram() {
 }
 
 // ==================== 19. ANIMATED CYCLIST 1-METRE PASS ====================
-function CyclistPassDiagram() {
+function CyclistPassDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
   const uid = useId().replace(/:/g, "");
+  const isOn = provinceId === "on";
   const [resetCount, setResetCount] = useState(0);
   const pb = useDiagramPlayback(true);
 
@@ -2166,7 +2351,11 @@ function CyclistPassDiagram() {
     <DiagramShell
       containerRef={pb.containerRef}
       paused={!pb.active}
-      label="Nova Scotia 1-Metre Cyclist Law · Safe Pass"
+      label={
+        isOn
+          ? "Ontario 1-Metre Cyclist Law · Safe Pass"
+          : "Nova Scotia 1-Metre Cyclist Law · Safe Pass"
+      }
       headerRight={
         <PlayPauseControl
           playing={pb.playing}
@@ -2178,7 +2367,11 @@ function CyclistPassDiagram() {
           label="cyclist 1-metre pass animation"
         />
       }
-      footer="You may cross a solid yellow centre line when oncoming traffic is clear to guarantee ≥ 1.0 m of space."
+      footer={
+        isOn
+          ? "Leave ≥ 1.0 m passing a cyclist. Dooring carries 2 pts (MTO summary) / 3 pts (reg) — always use the Dutch Reach."
+          : "You may cross a solid yellow centre line when oncoming traffic is clear to guarantee ≥ 1.0 m of space."
+      }
     >
       <svg viewBox="0 0 360 132" className="w-full h-auto block" role="img" aria-label="1 metre passing clearance for cyclists">
         <ArrowMarkers idPrefix={uid} />
@@ -2226,7 +2419,7 @@ function CyclistPassDiagram() {
         </text>
 
         <text x="12" y="18" fill="#CBD5E1" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
-          ONCOMING CLEAR → OK TO CROSS SOLID YELLOW
+          {isOn ? "PASS ONLY WHEN CLEAR & SAFE · ≥ 1.0 m" : "ONCOMING CLEAR → OK TO CROSS SOLID YELLOW"}
         </text>
         <text x="180" y="126" textAnchor="middle" fill="#E2E8F0" fontSize="8" fontFamily="JetBrains Mono, monospace">
           DUTCH REACH: OPEN CAR DOOR WITH FAR HAND TO CHECK FOR BIKES
@@ -2237,8 +2430,9 @@ function CyclistPassDiagram() {
 }
 
 // ==================== 20. ANIMATED MOVE OVER LAW ====================
-function MoveOverDiagram() {
+function MoveOverDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
   const uid = useId().replace(/:/g, "");
+  const isOn = provinceId === "on";
   const [resetCount, setResetCount] = useState(0);
   const pb = useDiagramPlayback(true);
 
@@ -2248,7 +2442,11 @@ function MoveOverDiagram() {
     <DiagramShell
       containerRef={pb.containerRef}
       paused={!pb.active}
-      label="Nova Scotia Move Over Law · Flashing Lights on Shoulder"
+      label={
+        isOn
+          ? "Ontario Move Over Law (HTA s.159) · Emergency & Tow"
+          : "Nova Scotia Move Over Law · Flashing Lights on Shoulder"
+      }
       headerRight={
         <PlayPauseControl
           playing={pb.playing}
@@ -2260,9 +2458,18 @@ function MoveOverDiagram() {
           label="move over law animation"
         />
       }
-      footer="2026 TSA: recovery/tow trucks may flash red or amber lights. Slow to ≤60 km/h (or posted if lower) AND move over one lane."
+      footer={
+        isOn
+          ? "Slow down cautiously & move over one lane if safe for flashing red/blue emergency or amber tow trucks (3 pts, $490–$2,000). No fixed 60 km/h cap."
+          : "2026 TSA: recovery/tow trucks may flash red or amber lights. Slow to ≤60 km/h (or posted if lower) AND move over one lane."
+      }
     >
-      <svg viewBox="0 0 360 138" className="w-full h-auto block" role="img" aria-label="Move Over law slow to 60 and change lanes">
+      <svg
+        viewBox="0 0 360 138"
+        className="w-full h-auto block"
+        role="img"
+        aria-label={isOn ? "Ontario Move Over law slow down and change lanes" : "Move Over law slow to 60 and change lanes"}
+      >
         <ArrowMarkers idPrefix={uid} />
         <rect x="0" y="0" width="360" height="138" rx="8" fill="#1E293B" />
         <line x1="0" y1="14" x2="360" y2="14" stroke="#FACC15" strokeWidth="2.4" />
@@ -2273,7 +2480,7 @@ function MoveOverDiagram() {
         {/* Stopped Emergency / Recovery Vehicle with flashing lightbar */}
         <CarSprite x={246} y={114} angle={90} scale={0.92} tone="emergency" />
         <text x="246" y="135" textAnchor="middle" fill="#FCA5A5" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          EMERGENCY / TOW (RED·BLUE·AMBER)
+          {isOn ? "EMERGENCY (RED·BLUE) / TOW (AMBER)" : "EMERGENCY / TOW (RED·BLUE·AMBER)"}
         </text>
 
         {/* Flowing lane-change path */}
@@ -2292,9 +2499,9 @@ function MoveOverDiagram() {
           <CarSprite scale={0.86} tone="ego" signal="left" />
         </MotionPathCar>
 
-        <rect x="128" y="18" width="84" height="22" rx="5" fill="#DC2626" />
-        <text x="170" y="32.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-          ≤ 60 km/h
+        <rect x="122" y="18" width="96" height="22" rx="5" fill="#DC2626" />
+        <text x="170" y="32.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.2" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          {isOn ? "SLOW + MOVE" : "≤ 60 km/h"}
         </text>
       </svg>
     </DiagramShell>
@@ -2692,8 +2899,9 @@ function SteeringDiagram() {
 // ==================== 25. ANIMATED MULTI-CASE ALL-WAY STOP (6 SCENARIOS + EDGE CASES) ====================
 type AllWayCase = "first" | "tie" | "facing" | "fourway" | "ped" | "dark";
 
-function AllWayStopDiagram() {
+function AllWayStopDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
   const uid = useId().replace(/:/g, "");
+  const isOn = provinceId === "on";
   const [scenario, setScenario] = useState<AllWayCase>("first");
   const [resetCount, setResetCount] = useState(0);
   const pb = useDiagramPlayback(true);
@@ -2752,7 +2960,9 @@ function AllWayStopDiagram() {
       duration: 6000,
       badge: "DARK LIGHT = ALL-WAY",
       badgeTone: "#F87171",
-      caption: "Edge Case — Dark Traffic Lights: During a Nova Scotia storm outage, dead signals legally become an ALL-WAY STOP. Come to a full stop and follow normal tie rules.",
+      caption: isOn
+        ? "Edge Case — Dark Traffic Lights: During an Ontario power outage, dead signals legally become an ALL-WAY STOP. Come to a full stop and follow normal tie rules."
+        : "Edge Case — Dark Traffic Lights: During a Nova Scotia storm outage, dead signals legally become an ALL-WAY STOP. Come to a full stop and follow normal tie rules.",
     },
   };
 
@@ -3510,49 +3720,92 @@ function SpecializedMarkingsDiagram() {
 }
 
 // ==================== 28. INTERACTIVE IMPAIRED BAC LADDER & CONSEQUENCES ====================
-function ImpairedBacDiagram() {
+function ImpairedBacDiagram({ provinceId = "ns" }: { provinceId?: ProvinceId }) {
+  const isOn = provinceId === "on";
   const tiers = ["gdl", "warn", "criminal"] as const;
   const [tier, setTier] = useState<(typeof tiers)[number]>("gdl");
 
-  const data = {
-    gdl: {
-      badge: "0.00% BAC & ZERO DRUGS",
-      title: "GDL Zero Tolerance (Class 7, 5N, 5R)",
-      color: "#FBBF24",
-      fillWidth: 16,
-      points: [
-        "Any detectable alcohol or cannabis/drugs violates licence conditions.",
-        "Triggers immediate roadside suspension and GDL stage restart / delay.",
-        "Mandatory Alcohol Screening applies at any lawful traffic stop in Canada.",
-      ],
-    },
-    warn: {
-      badge: "0.05% – 0.079% BAC",
-      title: "Provincial Warn Range Suspension",
-      color: "#F97316",
-      fillWidth: 52,
-      points: [
-        "1st offence: immediate 7-day roadside licence suspension.",
-        "2nd offence (within 10 yrs): 15-day roadside suspension.",
-        "3rd+ offence (within 10 yrs): 30-day suspension + assessment / fees.",
-      ],
-    },
-    criminal: {
-      badge: "≥ 0.08% BAC OR REFUSE TEST",
-      title: "Criminal Code Impaired Offence",
-      color: "#EF4444",
-      fillWidth: 100,
-      points: [
-        "Immediate 90-day roadside suspension + vehicle seizure + ignition interlock.",
-        "Criminal conviction suspension: 1 yr (1st) · 3 yrs (2nd) · 10 yrs (3rd+).",
-        "Refusing a breath, oral-fluid, or sobriety test carries the same criminal penalty.",
-      ],
-    },
-  }[tier];
+  const data = (
+    isOn
+      ? {
+          gdl: {
+            badge: "0.00% BAC & ZERO DRUGS",
+            title: "Zero Tolerance (G1, G2, M1, M2, ≤21 & Commercial)",
+            color: "#FBBF24",
+            fillWidth: 16,
+            points: [
+              "Applies to G1/G2/M1/M2, commercial drivers, and ALL drivers aged 21 & under (even Full G!).",
+              "Triggers immediate roadside suspension and novice escalating sanctions (30d / 90d / cancel).",
+              "Mandatory Alcohol Screening applies at any lawful traffic stop in Canada.",
+            ],
+          },
+          warn: {
+            badge: "0.05% – 0.079% BAC",
+            title: "Ontario Warn Range (2026 Safer Roads Act)",
+            color: "#F97316",
+            fillWidth: 52,
+            points: [
+              "1st offence: immediate 7-day roadside suspension + $250 fee.",
+              "2nd offence (within 10 yrs): 14-day suspension + $350 fee + mandatory education.",
+              "3rd+ offence (within 10 yrs): 30-day suspension + $450 fee + treatment / interlock.",
+            ],
+          },
+          criminal: {
+            badge: "≥ 0.08% BAC / REFUSE / DRUGS",
+            title: "Criminal Code + July 1, 2026 Interlock",
+            color: "#EF4444",
+            fillWidth: 100,
+            points: [
+              "Immediate 90-day ADLS suspension + 7-day vehicle impound + $550 administrative fee.",
+              "Conviction: 1 yr (1st) · 3 yrs (2nd) · lifetime (3rd+) suspension + Back on Track.",
+              "July 1, 2026 rule: mandatory ignition interlock (≤0.02% lockout) + 6-mo ‘P’ zero-tolerance.",
+            ],
+          },
+        }
+      : {
+          gdl: {
+            badge: "0.00% BAC & ZERO DRUGS",
+            title: "GDL Zero Tolerance (Class 7, 5N, 5R)",
+            color: "#FBBF24",
+            fillWidth: 16,
+            points: [
+              "Any detectable alcohol or cannabis/drugs violates licence conditions.",
+              "Triggers immediate roadside suspension and GDL stage restart / delay.",
+              "Mandatory Alcohol Screening applies at any lawful traffic stop in Canada.",
+            ],
+          },
+          warn: {
+            badge: "0.05% – 0.079% BAC",
+            title: "Provincial Warn Range Suspension",
+            color: "#F97316",
+            fillWidth: 52,
+            points: [
+              "1st offence: immediate 7-day roadside licence suspension.",
+              "2nd offence (within 10 yrs): 15-day roadside suspension.",
+              "3rd+ offence (within 10 yrs): 30-day suspension + assessment / fees.",
+            ],
+          },
+          criminal: {
+            badge: "≥ 0.08% BAC OR REFUSE TEST",
+            title: "Criminal Code Impaired Offence",
+            color: "#EF4444",
+            fillWidth: 100,
+            points: [
+              "Immediate 90-day roadside suspension + vehicle seizure + ignition interlock.",
+              "Criminal conviction suspension: 1 yr (1st) · 3 yrs (2nd) · 10 yrs (3rd+).",
+              "Refusing a breath, oral-fluid, or sobriety test carries the same criminal penalty.",
+            ],
+          },
+        }
+  )[tier];
 
   return (
     <DiagramShell
-      label="Impaired Driving · Nova Scotia BAC & Penalty Ladder"
+      label={
+        isOn
+          ? "Impaired Driving · Ontario 2026 BAC & Penalty Ladder"
+          : "Impaired Driving · Nova Scotia BAC & Penalty Ladder"
+      }
       interactive
       controls={
         <div className="flex flex-wrap gap-1.5">
@@ -3565,7 +3818,13 @@ function ImpairedBacDiagram() {
                 tier === id ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
               }`}
             >
-              {id === "gdl" ? "0.00% GDL" : id === "warn" ? "0.05–0.079% Warn" : "≥0.08% Criminal"}
+              {id === "gdl"
+                ? isOn
+                  ? "0.00% G1/G2/≤21"
+                  : "0.00% GDL"
+                : id === "warn"
+                  ? "0.05–0.079% Warn"
+                  : "≥0.08% Criminal"}
             </button>
           ))}
         </div>
@@ -3576,7 +3835,7 @@ function ImpairedBacDiagram() {
         {/* Visual BAC Scale Bar */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-300">
-            <span>0.00% (GDL Max)</span>
+            <span>{isOn ? "0.00% (G1/G2/≤21)" : "0.00% (GDL Max)"}</span>
             <span>0.05% (Warn)</span>
             <span>0.08%+ (Criminal)</span>
           </div>
@@ -3716,8 +3975,429 @@ function CockpitDashDiagram() {
   );
 }
 
+// ==================== 30. INTERACTIVE TORONTO TTC STREETCAR DIAGRAM ====================
+function StreetcarDiagram() {
+  const uid = useId().replace(/:/g, "");
+  const [mode, setMode] = useState<"noIsland" | "island">("noIsland");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const islandPassPath = "M28 118 H332";
+
+  return (
+    <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="TTC Streetcar Passing · No Island vs Raised Safety Island"
+      interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="TTC streetcar diagram animation"
+        />
+      }
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("noIsland");
+              setResetCount((c) => c + 1);
+            }}
+            aria-pressed={mode === "noIsland"}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              mode === "noIsland" ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            No Safety Island (STOP ≥ 2 m)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("island");
+              setResetCount((c) => c + 1);
+            }}
+            aria-pressed={mode === "island"}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              mode === "island" ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            Raised Safety Island (Pass Slowly)
+          </button>
+        </div>
+      }
+      footer={
+        mode === "noIsland"
+          ? "No safety island: STOP ≥ 2 m behind rear doors until doors close and riders reach the curb. White vertical bar (|) = streetcar moves while cars hold on red."
+          : "Raised safety island: pass right of the island SLOWLY with caution. Never pass a streetcar on the left on a two-way street."
+      }
+    >
+      <svg
+        viewBox="0 0 360 176"
+        className="w-full h-auto block"
+        role="img"
+        aria-label={mode === "noIsland" ? "Stop 2 metres behind streetcar rear doors when no safety island" : "Pass slowly right of raised concrete safety island"}
+      >
+        <ArrowMarkers idPrefix={uid} />
+        <rect x="0" y="0" width="360" height="176" rx="8" fill="#1E293B" />
+
+        {/* Opposing lane top */}
+        <line x1="0" y1="48" x2="360" y2="48" stroke="#FACC15" strokeWidth="2.4" strokeDasharray="10 8" />
+        <rect x="12" y="12" width="102" height="18" rx="4" fill="#450A0A" stroke="#EF4444" strokeWidth="1" />
+        <text x="63" y="24" textAnchor="middle" fill="#FCA5A5" fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          ✕ NO LEFT PASS
+        </text>
+
+        {/* Twin steel streetcar rails */}
+        <line x1="0" y1="68" x2="360" y2="68" stroke="#94A3B8" strokeWidth="1.8" />
+        <line x1="0" y1="86" x2="360" y2="86" stroke="#94A3B8" strokeWidth="1.8" />
+
+        {/* Curb & sidewalk bottom */}
+        <rect x="0" y="144" width="360" height="32" fill="#475569" />
+        <line x1="0" y1="144" x2="360" y2="144" stroke="#CBD5E1" strokeWidth="2.4" />
+        <text x="308" y="162" textAnchor="middle" fill="#E2E8F0" fontSize="7.8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          SIDEWALK
+        </text>
+
+        {/* Red & white TTC streetcar body */}
+        <g transform="translate(178 60)">
+          <rect x="0" y="0" width="128" height="34" rx="5" fill="#DC2626" stroke="#F8FAFC" strokeWidth="1.4" />
+          <rect x="6" y="5" width="116" height="8" rx="2" fill="#F8FAFC" opacity="0.92" />
+          <text x="64" y="26" textAnchor="middle" fill="#FFFFFF" fontSize="7.6" fontWeight="700" fontFamily="Space Grotesk, sans-serif" letterSpacing="0.8">
+            TTC STREETCAR
+          </text>
+          {/* Open door warning beacons */}
+          <circle cx="24" cy="34" r="4.5" fill="#F59E0B" className="anim-signal" />
+          <circle cx="72" cy="34" r="4.5" fill="#F59E0B" className="anim-signal" />
+        </g>
+
+        {mode === "noIsland" ? (
+          <>
+            {/* Pedestrian stepping from streetcar doors to curb */}
+            <path d="M202 96 V138" fill="none" stroke="#FACC15" strokeWidth="1.8" strokeDasharray="3 3" />
+            <g transform="translate(202 118)">
+              <PedestrianSprite />
+            </g>
+            <g transform="translate(250 128)">
+              <PedestrianSprite />
+            </g>
+            {/* 2 m Stop Line behind rear doors */}
+            <line x1="136" y1="54" x2="136" y2="140" stroke="#EF4444" strokeWidth="3" />
+            <line x1="138" y1="118" x2="178" y2="118" stroke="#4ADE80" strokeWidth="2" strokeDasharray="4 2" />
+            <rect x="139" y="102" width="38" height="14" rx="3" fill="#15803D" />
+            <text x="158" y="112" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ≥ 2 m
+            </text>
+            {/* Stopped Ego car */}
+            <CarSprite x={100} y={118} angle={90} scale={0.86} tone="ego" />
+            <rect x="20" y="104" width="54" height="16" rx="4" fill="#DC2626" />
+            <text x="47" y="115" textAnchor="middle" fill="#FFFFFF" fontSize="7.6" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              STOP
+            </text>
+          </>
+        ) : (
+          <>
+            {/* Raised Concrete Safety Island */}
+            <rect x="176" y="98" width="132" height="10" rx="3" fill="#94A3B8" stroke="#F8FAFC" strokeWidth="1.2" />
+            <text x="242" y="105.5" textAnchor="middle" fill="#0F172A" fontSize="6" fontWeight="800" fontFamily="JetBrains Mono, monospace">
+              SAFETY ISLAND
+            </text>
+            <g transform="translate(204 102)">
+              <PedestrianSprite />
+            </g>
+            <g transform="translate(258 102)">
+              <PedestrianSprite />
+            </g>
+            {/* Caution slow pass lane */}
+            <path
+              d={islandPassPath}
+              fill="none"
+              stroke="#FACC15"
+              strokeWidth="2.4"
+              strokeDasharray="6 4"
+              className="anim-dash"
+              markerEnd={`url(#${uid}-amber)`}
+            />
+            <MotionPathCar
+              pathD={islandPassPath}
+              durationMs={4800}
+              active={pb.active}
+              phase={0.05}
+              holdStart={0.05}
+              holdEnd={0.1}
+              resetKey={resetCount}
+            >
+              <CarSprite scale={0.8} tone="ego" />
+            </MotionPathCar>
+            <rect x="176" y="128" width="132" height="14" rx="4" fill="#92400E" stroke="#FACC15" strokeWidth="1" />
+            <text x="242" y="138" textAnchor="middle" fill="#FEF3C7" fontSize="7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              PASS SLOWLY · CAUTION
+            </text>
+          </>
+        )}
+      </svg>
+    </DiagramShell>
+  );
+}
+
+// ==================== 31. INTERACTIVE 400-SERIES HOV 2+ CORRIDOR ====================
+function Highway400HovDiagram() {
+  const uid = useId().replace(/:/g, "");
+  const [tab, setTab] = useState<"enter" | "eligible">("enter");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+
+  const transferPath = "M28 96 H120 C150 96 164 42 206 42 H338";
+
+  return (
+    <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="400-Series HOV (2+) Lane · Buffer Zones & Eligibility"
+      interactive
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="400-series HOV animation"
+        />
+      }
+      controls={
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("enter");
+              setResetCount((c) => c + 1);
+            }}
+            aria-pressed={tab === "enter"}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              tab === "enter" ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            Dashed Entry / Exit Zone
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("eligible")}
+            aria-pressed={tab === "eligible"}
+            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              tab === "eligible" ? "bg-blue-btn text-white shadow-sm" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            Who Can Drive Solo / Eligible
+          </button>
+        </div>
+      }
+      footer="Enter/exit HOV 2+ lanes strictly inside broken dashed zones. Crossing the double solid white buffer = 3 demerit points."
+    >
+      <svg viewBox="0 0 360 164" className="w-full h-auto block" role="img" aria-label="Ontario 400-series HOV 2+ lane entry and double solid white buffer">
+        <ArrowMarkers idPrefix={uid} />
+        <rect x="0" y="0" width="360" height="164" rx="8" fill="#1E293B" />
+
+        {/* HOV Leftmost lane (blue-tinted) */}
+        <rect x="0" y="18" width="360" height="46" fill="#0C2A4A" />
+        <line x1="0" y1="18" x2="360" y2="18" stroke="#FACC15" strokeWidth="2.6" />
+
+        {/* Painted white HOV diamond */}
+        <polygon points="56,31 68,41 56,51 44,41" fill="none" stroke="#FFFFFF" strokeWidth="2.2" />
+        <text x="80" y="44" fill="#93C5FD" fontSize="8" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          HOV 2+
+        </text>
+        <polygon points="300,31 312,41 300,51 288,41" fill="none" stroke="#FFFFFF" strokeWidth="2.2" />
+
+        {/* Double solid white buffer LEFT (0..120) */}
+        <line x1="0" y1="64" x2="120" y2="64" stroke="#FFFFFF" strokeWidth="2.2" />
+        <line x1="0" y1="70" x2="120" y2="70" stroke="#FFFFFF" strokeWidth="2.2" />
+        {/* Broken dashed transfer zone (120..240) */}
+        <rect x="120" y="60" width="120" height="14" fill="#15803D" opacity="0.28" />
+        <line x1="120" y1="67" x2="240" y2="67" stroke="#4ADE80" strokeWidth="2.2" strokeDasharray="8 6" />
+        {/* Double solid white buffer RIGHT (240..360) */}
+        <line x1="240" y1="64" x2="360" y2="64" stroke="#FFFFFF" strokeWidth="2.2" />
+        <line x1="240" y1="70" x2="360" y2="70" stroke="#FFFFFF" strokeWidth="2.2" />
+
+        {/* General-purpose lane divider */}
+        <line x1="0" y1="118" x2="360" y2="118" stroke="#CBD5E1" strokeWidth="1.8" strokeDasharray="10 10" />
+        <line x1="0" y1="152" x2="360" y2="152" stroke="#F8FAFC" strokeWidth="2" />
+
+        {/* Zone badges */}
+        <rect x="6" y="75" width="106" height="14" rx="3" fill="#450A0A" stroke="#EF4444" strokeWidth="0.9" />
+        <text x="59" y="84.5" textAnchor="middle" fill="#FCA5A5" fontSize="6.7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          ✕ NO CROSS · 3 PTS
+        </text>
+        <rect x="126" y="75" width="108" height="14" rx="3" fill="#052E16" stroke="#4ADE80" strokeWidth="0.9" />
+        <text x="180" y="84.5" textAnchor="middle" fill="#86EFAC" fontSize="6.7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          ✓ ENTER / EXIT ZONE
+        </text>
+        <rect x="248" y="75" width="106" height="14" rx="3" fill="#450A0A" stroke="#EF4444" strokeWidth="0.9" />
+        <text x="301" y="84.5" textAnchor="middle" fill="#FCA5A5" fontSize="6.7" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          ✕ NO CROSS · 3 PTS
+        </text>
+
+        {/* Transfer trajectory */}
+        <path d={transferPath} fill="none" stroke="#38BDF8" strokeWidth="2.2" strokeDasharray="6 4" className="anim-dash" markerEnd={`url(#${uid}-blue)`} />
+
+        {/* Green-plate EV solo car cruising inside HOV lane */}
+        <MotionPathCar pathD="M-20 42 H380" durationMs={3800} active={pb.active} phase={0.55} holdStart={0} holdEnd={0}>
+          <CarSprite scale={0.74} tone="other" />
+        </MotionPathCar>
+
+        {/* Ego car moving cleanly in dashed zone */}
+        <MotionPathCar
+          pathD={transferPath}
+          durationMs={4200}
+          active={pb.active}
+          phase={0.04}
+          holdStart={0.05}
+          holdEnd={0.12}
+          resetKey={resetCount}
+        >
+          <CarSprite scale={0.78} tone="ego" signal="left" />
+        </MotionPathCar>
+
+        {tab === "eligible" && (
+          <g>
+            <rect x="14" y="106" width="332" height="40" rx="6" fill="#0F172A" opacity="0.96" stroke="#38BDF8" strokeWidth="1.2" />
+            <text x="180" y="121" textAnchor="middle" fill="#93C5FD" fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              ELIGIBLE FOR ONTARIO 400-SERIES HOV 2+ LANES
+            </text>
+            <text x="180" y="136" textAnchor="middle" fill="#F8FAFC" fontSize="7.4" fontFamily="Inter, sans-serif">
+              2+ Occupants · ON Green Plate EV/PHEV (Solo) · Buses · Taxis · Emergency
+            </text>
+          </g>
+        )}
+      </svg>
+    </DiagramShell>
+  );
+}
+
+// ==================== 32. SYNCHRONIZED ONTARIO PXO (ENTIRE ROADWAY RULE) ====================
+function OntarioPxoDiagram() {
+  const uid = useId().replace(/:/g, "");
+  const [resetCount, setResetCount] = useState(0);
+  const pb = useDiagramPlayback(true);
+  const clock = useSceneClock(pb.active, 6200, `pxo-${resetCount}`);
+
+  const pedPath = "M180 156 V12";
+  const egoPath = "M204 166 V10";
+  const oncomingPath = "M156 10 V166";
+
+  return (
+    <DiagramShell
+      containerRef={pb.containerRef}
+      paused={!pb.active}
+      label="Ontario PXO & School Crossing · Entire Roadway Rule"
+      headerRight={
+        <PlayPauseControl
+          playing={pb.playing}
+          onToggle={pb.toggle}
+          onRestart={() => {
+            setResetCount((c) => c + 1);
+            pb.setPlaying(true);
+          }}
+          label="Ontario PXO animation"
+        />
+      }
+      progressBar={<SceneProgressBar clock={clock} />}
+      footer="BOTH directions MUST stop and STAY stopped until the pedestrian or crossing guard reaches the FAR curb (4 pts). No passing within 30 m."
+    >
+      <svg viewBox="0 0 360 168" className="w-full h-auto block" role="img" aria-label="Ontario PXO requires both directions wait until pedestrian clears entire roadway">
+        <ArrowMarkers idPrefix={uid} />
+        <rect x="0" y="0" width="360" height="168" rx="8" fill="#1E293B" />
+
+        {/* Curbs top & bottom */}
+        <rect x="0" y="0" width="360" height="22" fill="#475569" />
+        <rect x="0" y="146" width="360" height="22" fill="#475569" />
+        <line x1="0" y1="22" x2="360" y2="22" stroke="#CBD5E1" strokeWidth="2.2" />
+        <line x1="0" y1="146" x2="360" y2="146" stroke="#CBD5E1" strokeWidth="2.2" />
+
+        {/* 30 m no-pass shaded zones behind stop lines */}
+        <rect x="196" y="114" width="60" height="30" fill="#DC2626" opacity="0.16" />
+        <rect x="104" y="24" width="60" height="30" fill="#DC2626" opacity="0.16" />
+
+        {/* Centre line */}
+        <line x1="180" y1="22" x2="180" y2="146" stroke="#FACC15" strokeWidth="2" strokeDasharray="7 6" opacity="0.7" />
+
+        {/* Vertical ladder crosswalk bars */}
+        {[28, 44, 60, 76, 92, 108, 124].map((y) => (
+          <rect key={y} x="166" y={y} width="28" height="8" rx="1.5" fill="#F8FAFC" opacity="0.82" />
+        ))}
+
+        {/* Stop lines */}
+        <line x1="198" y1="112" x2="232" y2="112" stroke="#FFFFFF" strokeWidth="3" />
+        <line x1="128" y1="56" x2="162" y2="56" stroke="#FFFFFF" strokeWidth="3" />
+
+        {/* PXO overhead amber beacons */}
+        <circle cx="152" cy="20" r="5" fill="#F59E0B" className="anim-flash-a" />
+        <circle cx="208" cy="148" r="5" fill="#F59E0B" className="anim-flash-b" />
+
+        {/* Mini PXO X sign badge */}
+        <rect x="18" y="34" width="98" height="24" rx="5" fill="#0F172A" stroke="#FACC15" strokeWidth="1.2" />
+        <text x="67" y="49" textAnchor="middle" fill="#FDE047" fontSize="7.4" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          WAIT → FAR CURB
+        </text>
+        <rect x="242" y="110" width="106" height="24" rx="5" fill="#450A0A" stroke="#EF4444" strokeWidth="1.1" />
+        <text x="295" y="125" textAnchor="middle" fill="#FCA5A5" fontSize="6.9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+          ✕ NO PASS 30 m · 4 PTS
+        </text>
+
+        {/* Pedestrian crossing ENTIRE roadway (t=0.06..0.82) */}
+        <SceneActor
+          clock={clock}
+          pathD={pedPath}
+          fixedAngle={0}
+          segments={[
+            { t0: 0, t1: 0.06, u0: 0, u1: 0 },
+            { t0: 0.06, t1: 0.82, u0: 0, u1: 1 },
+            { t0: 0.82, t1: 1, u0: 1, u1: 1 },
+          ]}
+        >
+          <PedestrianSprite />
+        </SceneActor>
+
+        {/* Ego car holds until t=0.84 (far curb reached!) */}
+        <SceneActor
+          clock={clock}
+          pathD={egoPath}
+          segments={[
+            { t0: 0, t1: 0.16, u0: 0.04, u1: 0.24 },
+            { t0: 0.16, t1: 0.84, u0: 0.24, u1: 0.24 },
+            { t0: 0.84, t1: 1, u0: 0.24, u1: 0.96 },
+          ]}
+          fadeEdges
+        >
+          <CarSprite scale={0.78} tone="ego" />
+        </SceneActor>
+
+        {/* Oncoming car ALSO holds until t=0.84 */}
+        <SceneActor
+          clock={clock}
+          pathD={oncomingPath}
+          segments={[
+            { t0: 0, t1: 0.18, u0: 0.04, u1: 0.22 },
+            { t0: 0.18, t1: 0.84, u0: 0.22, u1: 0.22 },
+            { t0: 0.84, t1: 1, u0: 0.22, u1: 0.96 },
+          ]}
+          fadeEdges
+        >
+          <CarSprite scale={0.78} tone="other" />
+        </SceneActor>
+      </svg>
+    </DiagramShell>
+  );
+}
+
 // ==================== MASTER VISUAL ROUTER ====================
-export function VisualBlock({ kind }: { kind: Visual }) {
+export function VisualBlock({ kind, provinceId = "ns" }: { kind: Visual; provinceId?: ProvinceId }) {
   switch (kind) {
     case "hill":
       return <HillDiagram />;
@@ -3728,17 +4408,17 @@ export function VisualBlock({ kind }: { kind: Visual }) {
     case "lines":
       return <LinesDiagram />;
     case "lights":
-      return <LightsDiagram />;
+      return <LightsDiagram provinceId={provinceId} />;
     case "hands":
       return <HandsDiagram />;
     case "bus":
-      return <BusDiagram />;
+      return <BusDiagram provinceId={provinceId} />;
     case "distances":
-      return <DistanceDiagram />;
+      return <DistanceDiagram provinceId={provinceId} />;
     case "seconds":
       return <SecondsDiagram />;
     case "merge":
-      return <MergeDiagram />;
+      return <MergeDiagram provinceId={provinceId} />;
     case "parktypes":
       return <ParkTypesDiagram />;
     case "angle":
@@ -3746,21 +4426,21 @@ export function VisualBlock({ kind }: { kind: Visual }) {
     case "stall":
       return <StallDiagram />;
     case "parkban":
-      return <ParkBanDiagram />;
+      return <ParkBanDiagram provinceId={provinceId} />;
     case "parkcmp":
-      return <ParkCompareDiagram />;
+      return <ParkCompareDiagram provinceId={provinceId} />;
     case "speeds":
-      return <SpeedDiagram />;
+      return <SpeedDiagram provinceId={provinceId} />;
     case "blindspot":
       return <BlindSpotDiagram />;
     case "row":
       return <RightOfWayDiagram />;
     case "allway":
-      return <AllWayStopDiagram />;
+      return <AllWayStopDiagram provinceId={provinceId} />;
     case "cyclist":
-      return <CyclistPassDiagram />;
+      return <CyclistPassDiagram provinceId={provinceId} />;
     case "moveover":
-      return <MoveOverDiagram />;
+      return <MoveOverDiagram provinceId={provinceId} />;
     case "highbeam":
       return <HighBeamDiagram />;
     case "threepoint":
@@ -3774,8 +4454,14 @@ export function VisualBlock({ kind }: { kind: Visual }) {
     case "markings":
       return <SpecializedMarkingsDiagram />;
     case "impaired":
-      return <ImpairedBacDiagram />;
+      return <ImpairedBacDiagram provinceId={provinceId} />;
     case "cockpit":
       return <CockpitDashDiagram />;
+    case "streetcar":
+      return <StreetcarDiagram />;
+    case "hov400":
+      return <Highway400HovDiagram />;
+    case "pxo":
+      return <OntarioPxoDiagram />;
   }
 }

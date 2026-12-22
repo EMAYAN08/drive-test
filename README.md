@@ -1,19 +1,23 @@
-# Drive Test — Nova Scotia Class 5 Study Atlas
+# Drive Test — Multi-Province Study Atlas (NS Class 5 & ON G1 / G2 / G)
 
-A complete, visual study atlas and interactive exam trainer for passing the **Nova Scotia Class 5** written and road tests (car).
-
-Covers the **2026 Nova Scotia Driver’s Handbook (Traffic Safety Act, effective October 19, 2026)**, Canadian driving tactics, **56 study modules**, **60 authentic TAC/NS road signs** (including Green Circle mandatory/permissive signs), **29 technical driving diagrams** (interactive & animated explainers covering parking, roundabouts, truck No-Zones, specialized markings, impaired BAC penalties, and cockpit setup), an **84-question NS Knowledge Practice Exam** (with Access NS dual-section 80% pass enforcement, topic drills, optional timer, and keyboard shortcuts), a **Road Sign Flashcard Drill**, and a **Test-Day Command Centre** (with visual GDL progression timeline, newcomer 90-day exchange guide, and **10 provincial Nova Scotia test centres**). Not an official government site.
+A visual, interactive study atlas and exam trainer for passing the **Nova Scotia Class 5** and **Ontario G1 / G2 / G** (Toronto & GTA) written and road tests — featuring a live **`NS | ON`** province switcher with completely isolated study progress.
 
 **Live site:** https://emayan08.github.io/drive-test/
 
+## Provinces Included
+
+- **Nova Scotia (Class 5 — 2026 Traffic Safety Act, effective Oct 19, 2026):** **56 study modules**, **60 authentic TAC/NS road signs** (incl. Green Circle, RA-5, RB-55), **29 interactive/animated SVG diagrams**, **84 practice exam questions** (52 rules + 32 visual signs, Access NS 80% dual-section pass), **10 NS test centres**, and GDL progression (`Class 7 → 5N → 5R → 5`).
+- **Ontario (Toronto & GTA — G1 / G2 / G, 2026 Safer Roads & Communities Act & Bill 60):** **57 study modules**, **71 authentic MTO/TAC road signs** (incl. PXO, No Standing, Snow Route, CSZ, HOV 2+, Streetcar, Hwy 401 Crown, 407 ETR, EDR, No Bicycles, Max 40/100), **32 interactive/animated SVG diagrams** (adding `StreetcarDiagram`, `Highway400HovDiagram`, and `OntarioPxoDiagram`), **84 practice exam questions** (52 rules + 32 visual signs, DriveTest 80% dual-section pass), **10 Toronto & Ontario DriveTest centres**, fee schedule + 50% out-of-order warning, and licensing timeline (`G1 → G2 → Full G ≤21 → Full G 22+`).
+
+*(Independent study resource — not an official government site.)*
+
 ## What’s inside
 
+- `src/data/` — province registry (`provinces.ts`, `provinceTypes.ts`), untouched Nova Scotia dataset (`guide.ts`, `questions.ts`), and full-parity Ontario dataset (`ontario/guide.ts`, `ontario/questions.ts`)
+- `src/app/` — multi-province shell (`GuideApp.tsx` with `NS | ON` switcher & `#ns/<tab>` / `#on/<tab>` / legacy `#<tab>` routing), 72 authentic Canadian/provincial SVG signs (`signs.tsx`), 32 interactive/animated SVG driving diagrams (`visuals.tsx`), and SVG motion engine (`motion.tsx`)
+- `src/components/` — province-aware `PracticeExam.tsx`, `SignFlashcards.tsx`, `TestDayHub.tsx`, `QuickReference.tsx`
+- `public/` — bespoke editorial hero illustrations (`hero-atlas.jpg`, `hero-ontario.jpg`) and `favicon.svg`
 - `docs/` — production GitHub Pages bundle
-- `src/app/` — application shell (`GuideApp.tsx`), 60 authentic Canadian road signs (`signs.tsx`), 29 technical driving diagrams (`visuals.tsx`), and SVG motion engine (`motion.tsx`)
-- `src/components/` — `PracticeExam.tsx`, `SignFlashcards.tsx`, `TestDayHub.tsx`, `QuickReference.tsx`
-- `src/data/` — 2026 NS handbook rules, VRU/dooring/e-bike laws, impaired BAC ladder, child restraint stages, demerit points, GDL stages, 10 NS test centres (`guide.ts`), and 84 practice exam questions (`questions.ts`: 52 rules + 32 visual signs)
-- `public/` — bespoke editorial hero illustration (`hero-atlas.jpg`) and `favicon.svg`
-- `pages-src/` — static Vite entry with Open Graph metadata used to build `docs/`
 
 ## Local Development
 

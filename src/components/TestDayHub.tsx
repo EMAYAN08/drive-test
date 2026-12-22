@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertOctagon,
+  AlertTriangle,
   ArrowRight,
   Car,
   CheckCircle2,
@@ -13,54 +14,53 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import {
-  autoFailTriggers,
-  checklist,
-  examinerRubric,
-  gdlStages,
-  testCentres,
-  type ChecklistCat,
-} from "../data/guide";
+import type { ChecklistCat } from "../data/guide";
+import type { ProvincePack } from "../data/provinceTypes";
 import { HandsDiagram } from "../app/visuals";
 
-const PRETRIP_STORAGE_KEY = "ns_drive_pretrip_v1";
-
-const PRETRIP_CONTROLS = [
-  { id: "sig", label: "Left & Right Turn Signals", detail: "Show examiner both indicators flash cleanly front and rear." },
-  { id: "brake", label: "Brake Lights", detail: "Press brake firmly when asked — examiner stands behind your vehicle." },
-  { id: "head", label: "Low & High-Beam Headlights", detail: "Demonstrate full headlights ON (not just DRLs) and high-beam toggle." },
-  { id: "horn", label: "Horn", detail: "One brief audible tap on request." },
-  { id: "wipers", label: "Windshield Wipers & Defroster", detail: "Know wiper speed dial and front/rear defroster switches without hunting." },
-  { id: "parkbrake", label: "Parking Brake & Hazard Flashers", detail: "Show you can firmly engage/release the hand/foot/electronic parking brake." },
-];
+function loadPretrip(key: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function TestDayHub({
+  province,
   checkedIds,
   onToggleCheck,
   onResetChecks,
 }: {
+  province: ProvincePack;
   checkedIds: string[];
   onToggleCheck: (id: string) => void;
   onResetChecks: () => void;
 }) {
-  const [testedControls, setTestedControls] = useState<string[]>(() => {
-    try {
-      const raw = window.localStorage.getItem(PRETRIP_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as string[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const { testDay, meta } = province;
+  const {
+    autoFailTriggers,
+    checklist,
+    examinerRubric,
+    gdlStages,
+    pretripControls,
+    testCentres,
+  } = testDay;
+  const pretripStorageKey = province.storageKeys.pretrip;
 
+  const [testedControls, setTestedControls] = useState<string[]>(() =>
+    loadPretrip(pretripStorageKey)
+  );
   const [regionFilter, setRegionFilter] = useState<string>("All");
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(PRETRIP_STORAGE_KEY, JSON.stringify(testedControls));
+      window.localStorage.setItem(pretripStorageKey, JSON.stringify(testedControls));
     } catch {
       /* ignore quota errors */
     }
-  }, [testedControls]);
+  }, [pretripStorageKey, testedControls]);
 
   const toggleControl = (id: string) => {
     setTestedControls((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -69,12 +69,12 @@ export function TestDayHub({
   const regions = useMemo(() => {
     const uniq = Array.from(new Set(testCentres.map((tc) => tc.region)));
     return ["All", ...uniq];
-  }, []);
+  }, [testCentres]);
 
   const visibleCentres = useMemo(() => {
     if (regionFilter === "All") return testCentres;
     return testCentres.filter((tc) => tc.region === regionFilter);
-  }, [regionFilter]);
+  }, [regionFilter, testCentres]);
 
   const groups: { id: ChecklistCat; title: string; icon: typeof FileText; desc: string }[] = [
     {
@@ -87,13 +87,13 @@ export function TestDayHub({
       id: "vehicle",
       title: "Vehicle Pre-Trip Safety",
       icon: Car,
-      desc: "Examiners inspect your car even with a valid MVI windshield sticker.",
+      desc: testDay.vehicleDesc,
     },
     {
       id: "mindset",
       title: "Route & Exam Mindset",
       icon: Sparkles,
-      desc: "Small habits that keep nerves calm during the 30-minute drive.",
+      desc: testDay.mindsetDesc,
     },
   ];
 
@@ -105,22 +105,22 @@ export function TestDayHub({
       <div className="atlas-card rounded-2xl p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
           <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-blue font-semibold">
-            <ClipboardCheck className="w-4 h-4" /> Class 5 Road Exam Readiness
+            <ClipboardCheck className="w-4 h-4" /> {testDay.eyebrow}
           </span>
           <h2 className="section-heading mt-1">Test-Day Command Centre</h2>
           <p className="text-body mt-1 text-sm md:text-base max-w-2xl">
-            Road test fee: <strong>$52.54 (incl. HST)</strong> · Duration: <strong>~30 minutes</strong> · Book at{" "}
+            Fee: <strong>{testDay.feeSummary}</strong> · Duration: <strong>{testDay.durationSummary}</strong> · Book at{" "}
             <a
-              href="https://novascotia.ca/sns/access/drivers.asp"
+              href={meta.bookingUrl}
               target="_blank"
               rel="noreferrer"
               className="font-semibold text-blue hover:underline"
             >
-              novascotia.ca
+              {meta.bookingLabel}
             </a>{" "}
             or{" "}
-            <a href="tel:9024245851" className="font-semibold text-blue hover:underline">
-              902-424-5851
+            <a href={meta.phoneHref} className="font-semibold text-blue hover:underline">
+              {meta.phoneDisplay}
             </a>
             .
           </p>
@@ -152,6 +152,49 @@ export function TestDayHub({
           )}
         </div>
       </div>
+
+      {/* Optional Out-of-Order Penalty Banner & Official Fee Schedule (e.g., Ontario DriveTest) */}
+      {(testDay.outOfOrderWarning || testDay.feeTable) && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {testDay.outOfOrderWarning && (
+            <div
+              className={`rounded-2xl border border-critical/35 bg-critical-soft/75 p-4 md:p-5 flex items-start gap-3 ${
+                testDay.feeTable ? "lg:col-span-5" : "lg:col-span-12"
+              }`}
+            >
+              <AlertTriangle className="w-5 h-5 text-critical shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="font-mono text-xs font-bold uppercase tracking-wider text-critical">
+                  Out-of-Order Vehicle Penalty
+                </div>
+                <p className="text-sm text-body leading-relaxed">{testDay.outOfOrderWarning}</p>
+              </div>
+            </div>
+          )}
+          {testDay.feeTable && (
+            <div
+              className={`atlas-card rounded-2xl p-4 md:p-5 space-y-3 ${
+                testDay.outOfOrderWarning ? "lg:col-span-7" : "lg:col-span-12"
+              }`}
+            >
+              <div className="font-mono text-xs font-bold uppercase tracking-wider text-blue">
+                2026 DriveTest Fee Schedule
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {testDay.feeTable.map((fee) => (
+                  <div key={fee.label} className="rounded-xl border border-line bg-paper/70 px-3 py-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink">{fee.label}</span>
+                      <span className="font-mono text-xs font-bold text-blue shrink-0">{fee.amount}</span>
+                    </div>
+                    <p className="text-[11px] text-muted mt-0.5 leading-snug">{fee.note}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Categorized Readiness Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -226,12 +269,12 @@ export function TestDayHub({
             <div className="flex items-center gap-2 font-mono text-xs">
               <span
                 className={`px-2 py-0.5 rounded-full font-semibold ${
-                  testedControls.length === PRETRIP_CONTROLS.length
+                  testedControls.length === pretripControls.length
                     ? "bg-emerald-soft text-emerald"
                     : "bg-surface text-ink"
                 }`}
               >
-                {testedControls.length}/{PRETRIP_CONTROLS.length} rehearsed
+                {testedControls.length}/{pretripControls.length} rehearsed
               </span>
               {testedControls.length > 0 && (
                 <button
@@ -248,7 +291,7 @@ export function TestDayHub({
             Before leaving the parking stall, examiners ask you to activate controls and demonstrate left-arm hand signals. Tap each item as you rehearse it in the driver’s seat (saved automatically).
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {PRETRIP_CONTROLS.map((ctrl) => {
+            {pretripControls.map((ctrl) => {
               const ok = testedControls.includes(ctrl.id);
               return (
                 <button
@@ -285,14 +328,14 @@ export function TestDayHub({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <span className="font-mono text-xs uppercase tracking-wider text-blue font-semibold">
-              Graduated Driver Licensing (GDL)
+              {testDay.gdlEyebrow}
             </span>
             <h3 className="text-xl font-bold text-ink mt-0.5">
-              Nova Scotia Licensing Progression Timeline
+              {testDay.gdlHeading}
             </h3>
           </div>
           <span className="font-mono text-[11px] text-muted">
-            *0.05%–0.079% BAC = warn-range suspension for full Class 5
+            {testDay.gdlFootnote}
           </span>
         </div>
 
@@ -338,7 +381,7 @@ export function TestDayHub({
         <div className="atlas-card rounded-2xl p-5 md:p-6 space-y-4">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-blue" />
-            <h3 className="text-lg font-bold text-ink">Examiner 9-Point Scoring Rubric</h3>
+            <h3 className="text-lg font-bold text-ink">{testDay.rubricHeading}</h3>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {examinerRubric.map((r, i) => (
@@ -361,7 +404,7 @@ export function TestDayHub({
             <h3 className="text-lg font-bold text-ink">Automatic Fail Triggers</h3>
           </div>
           <p className="text-sm text-body">
-            Any one of these dangerous actions immediately ends or fails the Class 5 road exam regardless of how clean the rest of the drive was:
+            {testDay.autoFailIntro}
           </p>
           <div className="space-y-2.5">
             {autoFailTriggers.map((t) => (
@@ -387,31 +430,31 @@ export function TestDayHub({
           </div>
           <div className="space-y-1">
             <h3 className="text-base md:text-lg font-bold text-ink">
-              New to Nova Scotia? 90-Day Licence Exchange
+              {testDay.newcomerHeading}
             </h3>
             <p className="text-sm text-body max-w-2xl leading-relaxed">
-              New residents may drive on a valid out-of-province or international licence for <strong>up to 90 days</strong>. Reciprocal jurisdictions (Canadian provinces, US states, UK, Germany, South Korea, etc.) may exchange directly; others take the knowledge test, vision screen, and road test. Bring ID, residency proof, and translation/IDP if needed.
+              {testDay.newcomerBody}
             </p>
           </div>
         </div>
         <a
-          href="https://novascotia.ca/sns/access/drivers.asp"
+          href={testDay.newcomerUrl}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-paper hover:bg-surface px-4 py-2 text-xs font-semibold text-ink transition shrink-0 self-start md:self-center"
         >
-          Check Reciprocal Rules
+          {testDay.newcomerCta}
           <ExternalLink className="w-3.5 h-3.5 text-blue" />
         </a>
       </div>
 
-      {/* Provincial Nova Scotia Test Centres */}
+      {/* Provincial Test Centres */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="flex items-center gap-2">
             <MapPin className="w-5 h-5 text-blue" />
             <h3 className="text-xl font-bold text-ink">
-              Nova Scotia Test Centres &amp; Local Routes ({testCentres.length})
+              {testDay.centresHeading} ({testCentres.length})
             </h3>
           </div>
           <div className="flex flex-wrap gap-1.5">

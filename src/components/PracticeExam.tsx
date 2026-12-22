@@ -11,7 +11,8 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { questions, type ExamQuestion } from "../data/questions";
+import type { ExamQuestion } from "../data/questions";
+import type { ProvincePack } from "../data/provinceTypes";
 import { SignSvg } from "../app/signs";
 
 export type ExamBestScores = {
@@ -40,7 +41,7 @@ function shuffleQuestionOptions(q: ExamQuestion): ExamQuestion {
   };
 }
 
-function buildRun(mode: ExamMode, topicFilter?: string): ExamQuestion[] {
+function buildRun(questions: ExamQuestion[], mode: ExamMode, topicFilter?: string): ExamQuestion[] {
   const rulePool = shuffle(questions.filter((q) => q.mode === "rules"));
   const signPool = shuffle(questions.filter((q) => q.mode === "signs"));
   let selected: ExamQuestion[];
@@ -88,12 +89,15 @@ function formatClock(sec: number): string {
 }
 
 export function PracticeExam({
+  province,
   bestScores,
   onSaveScore,
 }: {
+  province: ProvincePack;
   bestScores: ExamBestScores;
   onSaveScore: (mode: "rules" | "signs", pct: number) => void;
 }) {
+  const { questions, exam } = province;
   const [activeMode, setActiveMode] = useState<ExamMode | null>(null);
   const [activeTopic, setActiveTopic] = useState<string | undefined>(undefined);
   const [runLabel, setRunLabel] = useState("");
@@ -108,8 +112,14 @@ export function PracticeExam({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [confirmExit, setConfirmExit] = useState(false);
 
-  const rulesPoolCount = useMemo(() => questions.filter((q) => q.mode === "rules").length, []);
-  const signsPoolCount = useMemo(() => questions.filter((q) => q.mode === "signs").length, []);
+  const rulesPoolCount = useMemo(
+    () => questions.filter((q) => q.mode === "rules").length,
+    [questions]
+  );
+  const signsPoolCount = useMemo(
+    () => questions.filter((q) => q.mode === "signs").length,
+    [questions]
+  );
 
   const topicStats = useMemo(() => {
     const counts = new Map<string, number>();
@@ -117,7 +127,7 @@ export function PracticeExam({
       counts.set(q.topic, (counts.get(q.topic) ?? 0) + 1);
     }
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, []);
+  }, [questions]);
 
   const modes: {
     id: Exclude<ExamMode, "topic">;
@@ -130,7 +140,7 @@ export function PracticeExam({
     {
       id: "rules",
       title: "Road Rules Exam",
-      subtitle: "Speed zones, right-of-way, 2026 TSA updates, impaired driving, GDL & winter control.",
+      subtitle: exam.rulesSubtitle,
       badge: "20 Qs · Pass 16/20",
       meta: `Draws from ${rulesPoolCount} rules questions`,
       best: bestScores.rulesBest,
@@ -138,22 +148,22 @@ export function PracticeExam({
     {
       id: "signs",
       title: "Visual Road Signs Exam",
-      subtitle: "Identify authentic Canadian TAC & Nova Scotia signs including Green Circle, RA-5 & RB-55.",
+      subtitle: exam.signsSubtitle,
       badge: "20 Visual Qs · Pass 16/20",
       meta: `Draws from ${signsPoolCount} visual sign questions`,
       best: bestScores.signsBest,
     },
     {
       id: "mock",
-      title: "Full Class 5 Mock Exam",
-      subtitle: "Combined 20 rules + 20 signs. Requires ≥16/20 (80%) on BOTH sections independently to pass.",
+      title: exam.mockTitle,
+      subtitle: exam.mockSubtitle,
       badge: "40 Qs · 80% EACH",
-      meta: "True Access NS dress rehearsal",
+      meta: exam.mockMeta,
     },
     {
       id: "sprint",
       title: "Quick 10 Sprint",
-      subtitle: "Fast 10-question warm-up mixing high-frequency rules and Nova Scotia road signs.",
+      subtitle: exam.sprintSubtitle,
       badge: "10 Qs · ~3 mins",
       meta: `Draws from ${questions.length}-question bank`,
     },
@@ -197,7 +207,7 @@ export function PracticeExam({
   ) => {
     const nextDeck = customDeck
       ? shuffle(customDeck).map(shuffleQuestionOptions)
-      : buildRun(mode, topicFilter);
+      : buildRun(questions, mode, topicFilter);
     setActiveMode(mode);
     setActiveTopic(topicFilter);
     setRunLabel(
@@ -207,7 +217,7 @@ export function PracticeExam({
           : mode === "signs"
             ? "Visual Road Signs Exam"
             : mode === "mock"
-              ? "Full Class 5 Mock Exam"
+              ? exam.mockTitle
               : mode === "topic"
                 ? `Topic Drill · ${topicFilter ?? "All"}`
                 : "Quick 10 Sprint")
@@ -344,11 +354,11 @@ export function PracticeExam({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <p className="font-mono text-xs uppercase tracking-wider text-blue font-semibold">
-              Access Nova Scotia Format · {questions.length}-Question Bank
+              {exam.lobbyEyebrowPrefix} · {questions.length}-Question Bank
             </p>
             <h2 className="section-heading mt-1">Interactive Practice Exams</h2>
             <p className="text-body mt-1.5 max-w-2xl">
-              To pass at Access Nova Scotia, you must score at least <strong>16 / 20 (80%)</strong> on <strong>both</strong> the Road Rules test and the Road Signs test independently. Full Mock Exams enforce this exact dual-pass rule.
+              {exam.lobbyIntroLead} <strong>16 / 20 (80%)</strong> {exam.lobbyIntroDetail}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
@@ -476,10 +486,10 @@ export function PracticeExam({
               </h2>
               <p className="text-body mt-1">
                 {results.passed
-                  ? `Great work on the ${runLabel} (${formatClock(elapsedSec)}). You met Nova Scotia’s official 80% passing standard.`
+                  ? `Great work on the ${runLabel} (${formatClock(elapsedSec)}). ${exam.passStandardNote}`
                   : results.hasBothSections
-                    ? `At Access Nova Scotia you must pass BOTH Road Rules and Road Signs independently at ≥80% — a high score on one section cannot offset a score below 80% on the other.`
-                    : `You need 80% to pass at Access Nova Scotia. Review the missed items below and retry them right now.`}
+                    ? exam.dualFailNote
+                    : exam.singleFailNote}
               </p>
             </div>
 
@@ -615,7 +625,7 @@ export function PracticeExam({
                   <div key={q.id} className="atlas-card rounded-xl p-4 md:p-5 flex flex-col sm:flex-row gap-4">
                     {q.signId && (
                       <div className="w-20 h-20 rounded-xl bg-surface border border-line flex items-center justify-center shrink-0">
-                        <SignSvg id={q.signId} size={62} />
+                        <SignSvg id={q.signId} size={62} province={province.id} />
                       </div>
                     )}
                     <div className="space-y-2 flex-1">
@@ -736,7 +746,7 @@ export function PracticeExam({
         <div className="flex flex-col sm:flex-row items-start gap-5">
           {current.signId && (
             <div className="w-28 h-28 rounded-2xl bg-surface border border-line flex items-center justify-center shrink-0 mx-auto sm:mx-0">
-              <SignSvg id={current.signId} size={88} />
+              <SignSvg id={current.signId} size={88} province={province.id} />
             </div>
           )}
           <h3 className="text-lg md:text-xl font-bold text-ink leading-snug">
@@ -792,7 +802,7 @@ export function PracticeExam({
           <div className="rounded-xl bg-surface border border-line p-4 space-y-3 card-in" aria-live="polite">
             <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-ink">
               <BookOpen className="w-4 h-4 text-blue" />
-              2026 NS Handbook Explanation
+              {exam.explanationLabel}
             </div>
             <p className="text-sm text-body leading-relaxed">{current.explanation}</p>
             <div className="pt-1 flex justify-end">

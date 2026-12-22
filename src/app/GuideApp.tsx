@@ -21,18 +21,18 @@ import {
   X,
 } from "lucide-react";
 import {
-  cards,
-  checklist,
   levelLabel,
-  signGroups,
-  signs,
-  studyCategories,
   type Card,
   type Level,
   type SignGroup,
   type StudyFilterId,
 } from "../data/guide";
-import { questions } from "../data/questions";
+import {
+  PROVINCE_LIST,
+  PROVINCE_STORAGE_KEY,
+  PROVINCES,
+  type ProvinceId,
+} from "../data/provinces";
 import { SignSvg } from "./signs";
 import { VisualBlock } from "./visuals";
 import { PracticeExam, type ExamBestScores } from "../components/PracticeExam";
@@ -43,15 +43,7 @@ import { TestDayHub } from "../components/TestDayHub";
 type AppTab = "study" | "signs" | "exam" | "testday";
 
 const VALID_TABS: AppTab[] = ["study", "signs", "exam", "testday"];
-
-const STORAGE_KEYS = {
-  saved: "ns_drive_saved_v2",
-  studied: "ns_drive_studied_v1",
-  mastered: "ns_drive_mastered_signs_v2",
-  checklist: "ns_drive_checklist_v2",
-  scores: "ns_drive_exam_scores_v2",
-  theme: "ns_drive_theme",
-};
+const THEME_STORAGE_KEY = "ns_drive_theme";
 
 type ThemeMode = "light" | "dark";
 
@@ -59,7 +51,7 @@ function getInitialTheme(): ThemeMode {
   if (typeof window === "undefined") return "light";
   if (document.documentElement.classList.contains("dark")) return "dark";
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEYS.theme);
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "dark" || saved === "light") return saved;
   } catch {
     /* ignore */
@@ -67,10 +59,42 @@ function getInitialTheme(): ThemeMode {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function getInitialTab(): AppTab {
-  if (typeof window === "undefined") return "study";
-  const hash = window.location.hash.replace(/^#/, "") as AppTab;
-  return VALID_TABS.includes(hash) ? hash : "study";
+function parseHash(rawHash: string): { province: ProvinceId | null; tab: AppTab | null } {
+  const cleaned = rawHash.replace(/^#/, "").trim().toLowerCase();
+  if (!cleaned) return { province: null, tab: null };
+  if (cleaned === "ns" || cleaned === "on") {
+    return { province: cleaned, tab: null };
+  }
+  if (VALID_TABS.includes(cleaned as AppTab)) {
+    // Legacy NS hash (#study, #signs, #exam, #testday) defaults strictly to NS
+    return { province: "ns", tab: cleaned as AppTab };
+  }
+  const match = cleaned.match(/^(ns|on)\/(study|signs|exam|testday)$/);
+  if (match) {
+    return { province: match[1] as ProvinceId, tab: match[2] as AppTab };
+  }
+  return { province: null, tab: null };
+}
+
+function getInitialRoute(): { province: ProvinceId; tab: AppTab } {
+  if (typeof window === "undefined") return { province: "ns", tab: "study" };
+  const fromHash = parseHash(window.location.hash);
+  if (fromHash.province) {
+    return { province: fromHash.province, tab: fromHash.tab ?? "study" };
+  }
+  try {
+    const queryProv = new URLSearchParams(window.location.search).get("province")?.toLowerCase();
+    if (queryProv === "ns" || queryProv === "on") {
+      return { province: queryProv, tab: fromHash.tab ?? "study" };
+    }
+    const stored = window.localStorage.getItem(PROVINCE_STORAGE_KEY);
+    if (stored === "ns" || stored === "on") {
+      return { province: stored, tab: fromHash.tab ?? "study" };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { province: "ns", tab: fromHash.tab ?? "study" };
 }
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -90,26 +114,11 @@ const levelBadgeStyles: Record<Level, string> = {
   note: "bg-surface text-muted border-line",
 };
 
-const sourceLabel: Record<Card["source"], string> = {
-  handbook: "2026 Handbook",
-  booking: "Access NS",
-  local: "Halifax Local",
-};
-
-const SHAPE_DECODER = [
-  { shape: "Octagon", color: "Red", meaning: "Complete Stop", bg: "bg-[#DC2626] text-white" },
-  { shape: "Inverted Triangle", color: "Red/White", meaning: "Yield Right-of-Way", bg: "bg-white text-[#DC2626] border border-[#DC2626]" },
-  { shape: "Pentagon", color: "Fluorescent Y-G", meaning: "School Area (30 km/h)", bg: "bg-[#C7EA1F] text-slate-950" },
-  { shape: "Green Circle", color: "Green Ring", meaning: "Mandatory / Permitted", bg: "bg-white text-[#15803D] border-2 border-[#15803D]" },
-  { shape: "Square / Vertical", color: "White/Black/Red", meaning: "Regulatory Law / Limit", bg: "bg-white text-slate-950 border border-slate-900" },
-  { shape: "Diamond", color: "Yellow", meaning: "Road / Hazard Warning", bg: "bg-[#FACC15] text-slate-950" },
-  { shape: "Diamond / Plate", color: "Orange", meaning: "Temporary Work Zone", bg: "bg-[#F97316] text-slate-950" },
-  { shape: "Rectangle", color: "Green / Blue", meaning: "Highway Guide / Services", bg: "bg-[#15803D] text-white" },
-];
-
 export function GuideApp() {
+  const [initialRoute] = useState(getInitialRoute);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-  const [tab, setTab] = useState<AppTab>(getInitialTab);
+  const [provinceId, setProvinceId] = useState<ProvinceId>(initialRoute.province);
+  const [tab, setTab] = useState<AppTab>(initialRoute.tab);
   const [studyFilter, setStudyFilter] = useState<StudyFilterId>("all");
   const [criticalOnly, setCriticalOnly] = useState(false);
   const [studyQuery, setStudyQuery] = useState("");
@@ -121,56 +130,94 @@ export function GuideApp() {
   const [signQuery, setSignQuery] = useState("");
   const [activeSignId, setActiveSignId] = useState<string | null>(null);
 
-  // Persisted user study state
-  const [savedIds, setSavedIds] = useState<string[]>(() => loadJson(STORAGE_KEYS.saved, []));
-  const [studiedIds, setStudiedIds] = useState<string[]>(() => loadJson(STORAGE_KEYS.studied, []));
-  const [masteredSignIds, setMasteredSignIds] = useState<string[]>(() =>
-    loadJson(STORAGE_KEYS.mastered, [])
-  );
-  const [checkedIds, setCheckedIds] = useState<string[]>(() =>
-    loadJson(STORAGE_KEYS.checklist, [])
-  );
-  const [bestScores, setBestScores] = useState<ExamBestScores>(() =>
-    loadJson(STORAGE_KEYS.scores, { rulesBest: null, signsBest: null })
-  );
+  // Isolated per-province persisted user study state (zero cross-province collision)
+  const [savedByProv, setSavedByProv] = useState<Record<ProvinceId, string[]>>(() => ({
+    ns: loadJson(PROVINCES.ns.storageKeys.saved, []),
+    on: loadJson(PROVINCES.on.storageKeys.saved, []),
+  }));
+  const [studiedByProv, setStudiedByProv] = useState<Record<ProvinceId, string[]>>(() => ({
+    ns: loadJson(PROVINCES.ns.storageKeys.studied, []),
+    on: loadJson(PROVINCES.on.storageKeys.studied, []),
+  }));
+  const [masteredByProv, setMasteredByProv] = useState<Record<ProvinceId, string[]>>(() => ({
+    ns: loadJson(PROVINCES.ns.storageKeys.mastered, []),
+    on: loadJson(PROVINCES.on.storageKeys.mastered, []),
+  }));
+  const [checkedByProv, setCheckedByProv] = useState<Record<ProvinceId, string[]>>(() => ({
+    ns: loadJson(PROVINCES.ns.storageKeys.checklist, []),
+    on: loadJson(PROVINCES.on.storageKeys.checklist, []),
+  }));
+  const [scoresByProv, setScoresByProv] = useState<Record<ProvinceId, ExamBestScores>>(() => ({
+    ns: loadJson(PROVINCES.ns.storageKeys.scores, { rulesBest: null, signsBest: null }),
+    on: loadJson(PROVINCES.on.storageKeys.scores, { rulesBest: null, signsBest: null }),
+  }));
+
+  const province = PROVINCES[provinceId];
+  const { cards, signs, signGroups, studyCategories, questions, sourceLabel, shapeDecoder, meta } = province;
+  const { checklist } = province.testDay;
+
+  const savedIds = savedByProv[provinceId];
+  const studiedIds = studiedByProv[provinceId];
+  const masteredSignIds = masteredByProv[provinceId];
+  const checkedIds = checkedByProv[provinceId];
+  const bestScores = scoresByProv[provinceId];
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const closeModalBtnRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
 
-  const visualCount = useMemo(() => cards.filter((c) => Boolean(c.visual)).length, []);
+  const visualCount = useMemo(() => cards.filter((c) => Boolean(c.visual)).length, [cards]);
   const categoryCounts = useMemo(() => {
     const map: Record<string, number> = { all: cards.length, saved: savedIds.length };
     for (const c of cards) {
       map[c.cat] = (map[c.cat] ?? 0) + 1;
     }
     return map;
-  }, [savedIds.length]);
+  }, [cards, savedIds.length]);
 
   useEffect(() => {
     const isDark = theme === "dark";
     document.documentElement.classList.toggle("dark", isDark);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", isDark ? "#090e1a" : "#eef2f6");
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", isDark ? "#090e1a" : "#eef2f6");
     try {
-      window.localStorage.setItem(STORAGE_KEYS.theme, theme);
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       /* ignore */
     }
   }, [theme]);
 
-  // URL hash synchronization for bookmarks / refresh / browser back
+  // Dynamic page title & persisted active province
+  useEffect(() => {
+    document.title = meta.pageTitle;
+    try {
+      window.localStorage.setItem(PROVINCE_STORAGE_KEY, provinceId);
+    } catch {
+      /* ignore */
+    }
+  }, [provinceId, meta.pageTitle]);
+
+  // URL hash synchronization (supports legacy #study and new #ns/study | #on/study)
   useEffect(() => {
     const onHash = () => {
-      const next = window.location.hash.replace(/^#/, "") as AppTab;
-      if (VALID_TABS.includes(next)) {
-        setTab(next);
+      const parsed = parseHash(window.location.hash);
+      if (parsed.province && parsed.province !== provinceId) {
+        setProvinceId(parsed.province);
+        setStudyFilter("all");
+        setCriticalOnly(false);
+        setStudyQuery("");
+        setSignGroupFilter("all");
+        setSignQuery("");
+        setActiveSignId(null);
+      }
+      if (parsed.tab) {
+        setTab(parsed.tab);
       }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  }, [provinceId]);
 
   // Show Back-to-Top button after scrolling > 600px
   useEffect(() => {
@@ -184,43 +231,48 @@ export function GuideApp() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(savedIds));
+      window.localStorage.setItem(PROVINCES.ns.storageKeys.saved, JSON.stringify(savedByProv.ns));
+      window.localStorage.setItem(PROVINCES.on.storageKeys.saved, JSON.stringify(savedByProv.on));
     } catch {
       /* ignore quota errors */
     }
-  }, [savedIds]);
+  }, [savedByProv]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.studied, JSON.stringify(studiedIds));
+      window.localStorage.setItem(PROVINCES.ns.storageKeys.studied, JSON.stringify(studiedByProv.ns));
+      window.localStorage.setItem(PROVINCES.on.storageKeys.studied, JSON.stringify(studiedByProv.on));
     } catch {
       /* ignore quota errors */
     }
-  }, [studiedIds]);
+  }, [studiedByProv]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.mastered, JSON.stringify(masteredSignIds));
+      window.localStorage.setItem(PROVINCES.ns.storageKeys.mastered, JSON.stringify(masteredByProv.ns));
+      window.localStorage.setItem(PROVINCES.on.storageKeys.mastered, JSON.stringify(masteredByProv.on));
     } catch {
       /* ignore */
     }
-  }, [masteredSignIds]);
+  }, [masteredByProv]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(checkedIds));
+      window.localStorage.setItem(PROVINCES.ns.storageKeys.checklist, JSON.stringify(checkedByProv.ns));
+      window.localStorage.setItem(PROVINCES.on.storageKeys.checklist, JSON.stringify(checkedByProv.on));
     } catch {
       /* ignore */
     }
-  }, [checkedIds]);
+  }, [checkedByProv]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.scores, JSON.stringify(bestScores));
+      window.localStorage.setItem(PROVINCES.ns.storageKeys.scores, JSON.stringify(scoresByProv.ns));
+      window.localStorage.setItem(PROVINCES.on.storageKeys.scores, JSON.stringify(scoresByProv.on));
     } catch {
       /* ignore */
     }
-  }, [bestScores]);
+  }, [scoresByProv]);
 
   const filteredCards = useMemo(() => {
     const q = studyQuery.trim().toLowerCase();
@@ -234,7 +286,7 @@ export function GuideApp() {
       const haystack = `${card.title} ${card.lede} ${(card.bullets ?? []).join(" ")}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [studyFilter, criticalOnly, studyQuery, savedIds]);
+  }, [cards, studyFilter, criticalOnly, studyQuery, savedIds]);
 
   const filteredSigns = useMemo(() => {
     const q = signQuery.trim().toLowerCase();
@@ -243,7 +295,7 @@ export function GuideApp() {
       if (!q) return true;
       return `${s.name} ${s.kind} ${s.meaning}`.toLowerCase().includes(q);
     });
-  }, [signGroupFilter, signQuery]);
+  }, [signs, signGroupFilter, signQuery]);
 
   const openSignModal = (id: string) => {
     lastTriggerRef.current = document.activeElement as HTMLElement | null;
@@ -333,49 +385,83 @@ export function GuideApp() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tab, signsMode, studyQuery, signQuery, activeSignId, filteredSigns]);
+  }, [tab, signsMode, studyQuery, signQuery, activeSignId, filteredSigns, signs]);
 
   const toggleSave = (id: string) => {
-    setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSavedByProv((prev) => {
+      const list = prev[provinceId];
+      const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+      return { ...prev, [provinceId]: next };
+    });
   };
 
   const toggleStudied = (id: string) => {
-    setStudiedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setStudiedByProv((prev) => {
+      const list = prev[provinceId];
+      const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+      return { ...prev, [provinceId]: next };
+    });
   };
 
   const markSignMastered = (id: string) => {
-    setMasteredSignIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setMasteredByProv((prev) => {
+      const list = prev[provinceId];
+      return list.includes(id) ? prev : { ...prev, [provinceId]: [...list, id] };
+    });
   };
 
   const markSignReview = (id: string) => {
-    setMasteredSignIds((prev) => prev.filter((x) => x !== id));
+    setMasteredByProv((prev) => ({
+      ...prev,
+      [provinceId]: prev[provinceId].filter((x) => x !== id),
+    }));
   };
 
   const toggleSignMastered = (id: string) => {
-    setMasteredSignIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setMasteredByProv((prev) => {
+      const list = prev[provinceId];
+      const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+      return { ...prev, [provinceId]: next };
+    });
+  };
+
+  const resetMasteredSigns = () => {
+    setMasteredByProv((prev) => ({ ...prev, [provinceId]: [] }));
   };
 
   const toggleChecklist = (id: string) => {
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setCheckedByProv((prev) => {
+      const list = prev[provinceId];
+      const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+      return { ...prev, [provinceId]: next };
+    });
+  };
+
+  const resetChecklist = () => {
+    setCheckedByProv((prev) => ({ ...prev, [provinceId]: [] }));
   };
 
   const handleSaveScore = (mode: "rules" | "signs", pct: number) => {
-    setBestScores((prev) => ({
-      rulesBest:
-        mode === "rules"
-          ? prev.rulesBest === null
-            ? pct
-            : Math.max(prev.rulesBest, pct)
-          : prev.rulesBest,
-      signsBest:
-        mode === "signs"
-          ? prev.signsBest === null
-            ? pct
-            : Math.max(prev.signsBest, pct)
-          : prev.signsBest,
-    }));
+    setScoresByProv((prev) => {
+      const curr = prev[provinceId];
+      return {
+        ...prev,
+        [provinceId]: {
+          rulesBest:
+            mode === "rules"
+              ? curr.rulesBest === null
+                ? pct
+                : Math.max(curr.rulesBest, pct)
+              : curr.rulesBest,
+          signsBest:
+            mode === "signs"
+              ? curr.signsBest === null
+                ? pct
+                : Math.max(curr.signsBest, pct)
+              : curr.signsBest,
+        },
+      };
+    });
   };
 
   const checklistPct = Math.round((checkedIds.length / checklist.length) * 100);
@@ -390,12 +476,28 @@ export function GuideApp() {
   const switchTab = (next: AppTab) => {
     setTab(next);
     if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", `#${next}`);
+      window.history.replaceState(null, "", `#${provinceId}/${next}`);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const heroImageUrl = `${import.meta.env.BASE_URL}hero-atlas.jpg`;
+  const switchProvince = (next: ProvinceId) => {
+    if (next === provinceId) return;
+    setProvinceId(next);
+    // Reset transient filters/search/modal cleanly so no stale NS/ON state leaks
+    setStudyFilter("all");
+    setCriticalOnly(false);
+    setStudyQuery("");
+    setSignGroupFilter("all");
+    setSignQuery("");
+    setActiveSignId(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `#${next}/${tab}`);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const heroImageUrl = `${import.meta.env.BASE_URL}${meta.heroImage}`;
 
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -409,7 +511,7 @@ export function GuideApp() {
 
       {/* ==================== STICKY TOP BAR ==================== */}
       <header className="sticky top-0 z-40 bg-paper/90 backdrop-blur-md border-b border-line">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-15 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand */}
           <button
             type="button"
@@ -418,17 +520,17 @@ export function GuideApp() {
               setCriticalOnly(false);
               switchTab("study");
             }}
-            className="flex items-center gap-2.5 text-left group shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 text-left group shrink-0 min-w-0"
           >
-            <div className="w-8 h-8 rounded-lg bg-ink text-card flex items-center justify-center shadow-sm group-hover:bg-blue-btn group-hover:text-white transition">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-ink text-card flex items-center justify-center shadow-sm group-hover:bg-blue-btn group-hover:text-white transition shrink-0">
               <Compass className="w-4 h-4" />
             </div>
-            <div>
-              <div className="font-display font-bold text-sm sm:text-base leading-none text-ink">
+            <div className="min-w-0">
+              <div className="font-display font-bold text-sm sm:text-base leading-none text-ink truncate">
                 Drive Test
               </div>
-              <div className="font-mono text-[10px] text-muted tracking-wider uppercase mt-0.5">
-                NS Class 5 Atlas
+              <div className="font-mono text-[9.5px] sm:text-[10px] text-muted tracking-wider uppercase mt-0.5 truncate">
+                {meta.brandSubtitle}
               </div>
             </div>
           </button>
@@ -444,7 +546,7 @@ export function GuideApp() {
                   type="button"
                   onClick={() => switchTab(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 lg:px-3.5 py-1.5 text-sm font-medium transition whitespace-nowrap ${
                     active
                       ? "bg-card text-ink shadow-xs font-semibold"
                       : "text-muted hover:text-ink"
@@ -457,25 +559,53 @@ export function GuideApp() {
             })}
           </nav>
 
-          {/* Right Actions: Theme Toggle + Saved Cards */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Actions: Province Switcher + Theme Toggle + Saved Cards */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div
+              role="radiogroup"
+              aria-label="Select province"
+              className="inline-flex items-center rounded-xl border border-line bg-surface p-0.5"
+            >
+              {PROVINCE_LIST.map((p) => {
+                const active = p.id === provinceId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={p.meta.name}
+                    title={`Switch to ${p.meta.name}`}
+                    onClick={() => switchProvince(p.id)}
+                    className={`rounded-lg px-2 sm:px-2.5 py-1 font-mono text-[11px] font-bold tracking-wide transition ${
+                      active
+                        ? "bg-blue-btn text-white shadow-xs"
+                        : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {p.shortCode}
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={toggleTheme}
               aria-pressed={theme === "dark"}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface px-2.5 sm:px-3 py-1.5 text-xs font-mono font-semibold text-ink transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card hover:bg-surface px-2 sm:px-2.5 lg:px-3 py-1.5 text-xs font-mono font-semibold text-ink transition"
             >
               {theme === "dark" ? (
                 <>
                   <Sun className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">Light</span>
+                  <span className="hidden lg:inline">Light</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-3.5 h-3.5 text-blue" />
-                  <span className="hidden sm:inline">Dark</span>
+                  <span className="hidden lg:inline">Dark</span>
                 </>
               )}
             </button>
@@ -486,7 +616,8 @@ export function GuideApp() {
                 setStudyFilter((prev) => (tab === "study" && prev === "saved" ? "all" : "saved"));
                 switchTab("study");
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-mono font-semibold transition ${
+              aria-label={`Saved study cards (${savedIds.length})`}
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-3 py-1.5 text-xs font-mono font-semibold transition ${
                 tab === "study" && studyFilter === "saved"
                   ? "border-blue-btn bg-blue-btn text-white"
                   : "border-line bg-card text-ink hover:bg-surface"
@@ -494,9 +625,9 @@ export function GuideApp() {
               title="View saved study cards"
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span>Saved</span>
+              <span className="hidden sm:inline">Saved</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
                   tab === "study" && studyFilter === "saved"
                     ? "bg-white/20 text-white"
                     : "bg-surface text-ink"
@@ -516,25 +647,23 @@ export function GuideApp() {
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 rounded-full border border-blue/20 bg-blue-soft px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-blue">
-                Nova Scotia · Traffic Safety Act · 2026
+                {meta.heroEyebrow}
               </div>
 
               <h1 className="display-hero text-ink">
-                Pass the Nova Scotia Class 5 Test with Precision.
+                {meta.heroTitle}
               </h1>
 
               <p className="text-body text-base md:text-lg max-w-xl leading-relaxed">
-                A complete technical study atlas built directly from the 2026 NS Driver’s Handbook — pairing <strong>{visualCount} interactive &amp; animated SVG diagrams</strong>, <strong>{signs.length} authentic Canadian road signs</strong>, and <strong>{questions.length} practice exam questions</strong>.
+                {meta.heroIntroLead}{" "}
+                <strong>{visualCount} interactive &amp; animated SVG diagrams</strong>,{" "}
+                <strong>{signs.length} authentic Canadian road signs</strong>, and{" "}
+                <strong>{questions.length} practice exam questions</strong>.
               </p>
 
               {/* 4 Vitals Pills */}
               <div className="flex flex-wrap gap-2 pt-1">
-                {[
-                  "20+20 Written · 80% each",
-                  "30 min Road · $52.54",
-                  "30 km/h School Zone",
-                  "≤ 30 cm Car · ≤ 15 cm Moto",
-                ].map((vital) => (
+                {meta.vitals.map((vital) => (
                   <span
                     key={vital}
                     className="rounded-lg border border-line bg-card px-2.5 py-1 font-mono text-xs font-medium text-ink shadow-2xs"
@@ -574,13 +703,13 @@ export function GuideApp() {
                 <div className="relative rounded-xl overflow-hidden bg-surface aspect-[16/10] ring-1 ring-line">
                   <img
                     src={heroImageUrl}
-                    alt="Technical driving atlas illustration showing Nova Scotia coastal roads, roundabouts, and parking maneuvers"
+                    alt={meta.heroAlt}
                     className="w-full h-full object-cover dark:brightness-[0.92] dark:contrast-[1.06] transition"
                     loading="eager"
                   />
                 </div>
                 <div className="px-2 pt-2.5 pb-1 flex items-center justify-between text-[11px] font-mono text-muted">
-                  <span>ATLANTIC DRIVING ATLAS</span>
+                  <span>{meta.heroCaption}</span>
                   <span className="text-ink font-semibold">{visualCount} Diagrams · {signs.length} Signs</span>
                 </div>
               </div>
@@ -732,7 +861,7 @@ export function GuideApp() {
                   aria-label="Search study modules"
                   value={studyQuery}
                   onChange={(e) => setStudyQuery(e.target.value)}
-                  placeholder="Search rules, VRU, dooring, impaired, parking, winter… (press /)"
+                  placeholder={meta.studySearchPlaceholder}
                   className="w-full rounded-xl border border-line bg-card pl-10 pr-9 py-2.5 text-sm text-ink placeholder:text-faint shadow-2xs focus:border-blue focus:outline-none"
                 />
                 {studyQuery && (
@@ -808,7 +937,7 @@ export function GuideApp() {
             </div>
 
             {/* Collapsible Quick Reference Sheet */}
-            {showQuickRef && <QuickReference />}
+            {showQuickRef && <QuickReference province={province} />}
 
             {/* Results Counter */}
             <div className="flex items-center justify-between text-xs font-mono text-muted">
@@ -944,7 +1073,7 @@ export function GuideApp() {
                         {/* Precision Visual Diagram Column */}
                         {card.visual && (
                           <div className="lg:col-span-7">
-                            <VisualBlock kind={card.visual} />
+                            <VisualBlock kind={card.visual} provinceId={provinceId} />
                           </div>
                         )}
                       </div>
@@ -962,11 +1091,11 @@ export function GuideApp() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
                 <p className="font-mono text-xs uppercase tracking-wider text-blue font-semibold">
-                  Canadian TAC &amp; Nova Scotia Standard · {signs.length} Signs
+                  {meta.signsEyebrowPrefix} · {signs.length} Signs
                 </p>
                 <h2 className="section-heading mt-1">Road Signs Atlas &amp; Flashcards</h2>
                 <p className="text-body mt-1 max-w-2xl">
-                  Learn every sign shape, colour, and rule — including Green Circle mandatory signs, Nova Scotia’s RA-5 ‘X’ crosswalk, RB-55 No Stopping octagon, and bridge reversible lanes.
+                  {meta.signsIntro}
                 </p>
               </div>
 
@@ -1005,7 +1134,7 @@ export function GuideApp() {
                 Sign Shape &amp; Colour Decoder (Recognize Before Reading)
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-                {SHAPE_DECODER.map((d) => (
+                {shapeDecoder.map((d) => (
                   <div key={d.shape} className="rounded-xl bg-paper border border-line p-2.5 space-y-1">
                     <span className={`inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${d.bg}`}>
                       {d.color}
@@ -1019,10 +1148,12 @@ export function GuideApp() {
 
             {signsMode === "flashcards" ? (
               <SignFlashcards
+                key={provinceId}
+                province={province}
                 masteredIds={masteredSignIds}
                 onMarkMastered={markSignMastered}
                 onMarkReview={markSignReview}
-                onResetAll={() => setMasteredSignIds([])}
+                onResetAll={resetMasteredSigns}
               />
             ) : (
               <div className="space-y-5">
@@ -1038,7 +1169,7 @@ export function GuideApp() {
                       aria-label="Filter road signs"
                       value={signQuery}
                       onChange={(e) => setSignQuery(e.target.value)}
-                      placeholder="Filter signs (e.g., yield, green, rail, RA-5)…"
+                      placeholder={meta.signsSearchPlaceholder}
                       className="w-full rounded-xl border border-line bg-card pl-10 pr-8 py-2 text-sm text-ink placeholder:text-faint focus:border-blue focus:outline-none"
                     />
                     {signQuery && (
@@ -1086,7 +1217,7 @@ export function GuideApp() {
                   <div className="atlas-card rounded-2xl p-10 text-center space-y-3">
                     <p className="text-base font-semibold text-ink">No matching road signs found.</p>
                     <p className="text-sm text-muted">
-                      Try another keyword (like “yield”, “school”, “green”, or “bridge”) or reset the group filter.
+                      {meta.signsEmptyHint}
                     </p>
                     <button
                       type="button"
@@ -1133,7 +1264,7 @@ export function GuideApp() {
                                       className="w-full h-full p-4 pr-12 flex items-start gap-3.5 text-left rounded-2xl focus-visible:outline-2 focus-visible:outline-blue"
                                     >
                                       <div className="w-16 h-16 rounded-xl bg-surface border border-line flex items-center justify-center shrink-0">
-                                        <SignSvg id={sign.id} size={52} />
+                                        <SignSvg id={sign.id} size={52} province={provinceId} />
                                       </div>
                                       <div className="min-w-0 flex-1 space-y-1">
                                         <h4 className="text-sm font-bold text-ink group-hover:text-blue transition leading-snug">
@@ -1191,15 +1322,22 @@ export function GuideApp() {
 
         {/* ==================== TAB 3: PRACTICE EXAM ==================== */}
         {tab === "exam" && (
-          <PracticeExam bestScores={bestScores} onSaveScore={handleSaveScore} />
+          <PracticeExam
+            key={provinceId}
+            province={province}
+            bestScores={bestScores}
+            onSaveScore={handleSaveScore}
+          />
         )}
 
         {/* ==================== TAB 4: TEST DAY HUB ==================== */}
         {tab === "testday" && (
           <TestDayHub
+            key={provinceId}
+            province={province}
             checkedIds={checkedIds}
             onToggleCheck={toggleChecklist}
-            onResetChecks={() => setCheckedIds([])}
+            onResetChecks={resetChecklist}
           />
         )}
       </main>
@@ -1209,19 +1347,19 @@ export function GuideApp() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-muted">
           <div className="space-y-1">
             <div className="font-display font-bold text-ink text-sm">
-              Drive Test — Nova Scotia Class 5 Study Atlas
+              {meta.footerTitle}
             </div>
             <p className="leading-relaxed max-w-2xl">
-              Content aligned with the <strong>2026 Nova Scotia Driver’s Handbook</strong> (Traffic Safety Act, effective Oct 19, 2026; ISBN 978-1-77448-826-3). Independent study resource — always verify current fees, thresholds, and booking policies directly with Access Nova Scotia.
+              {meta.footerDisclaimer}
             </p>
           </div>
           <a
-            href="https://novascotia.ca/sns/access/drivers.asp"
+            href={meta.bookingUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-paper hover:bg-surface px-3.5 py-2 font-semibold text-ink transition shrink-0 self-start md:self-center"
           >
-            Access Nova Scotia Booking
+            {meta.bookingCta}
             <ExternalLink className="w-3.5 h-3.5 text-blue" />
           </a>
         </div>
@@ -1293,7 +1431,7 @@ export function GuideApp() {
               {/* Scrollable Main Sign Showcase */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-7 flex flex-col items-center text-center space-y-4 sm:space-y-5">
                 <div className="w-40 h-40 sm:w-56 sm:h-56 rounded-3xl bg-surface border border-line flex items-center justify-center shadow-inner shrink-0">
-                  <SignSvg id={activeSign.id} size={148} className="sm:w-[180px] sm:h-[180px]" />
+                  <SignSvg id={activeSign.id} size={148} province={provinceId} className="sm:w-[180px] sm:h-[180px]" />
                 </div>
 
                 <div className="space-y-2 max-w-md">

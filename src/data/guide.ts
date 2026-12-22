@@ -9,6 +9,7 @@ export type Cat =
   | "tactics"
   | "gdl"
   | "halifax"
+  | "toronto"
   | "day";
 
 export type Visual =
@@ -40,7 +41,10 @@ export type Visual =
   | "truck"
   | "markings"
   | "impaired"
-  | "cockpit";
+  | "cockpit"
+  | "streetcar"
+  | "hov400"
+  | "pxo";
 
 export type Card = {
   id: string;

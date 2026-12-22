@@ -11,7 +11,7 @@ function pagesAssets() {
       const docs = resolve(import.meta.dirname, "docs");
       mkdirSync(docs, { recursive: true });
       writeFileSync(resolve(docs, ".nojekyll"), "");
-      for (const asset of ["favicon.svg", "hero-atlas.jpg"]) {
+      for (const asset of ["favicon.svg", "hero-atlas.jpg", "hero-ontario.jpg"]) {
         const src = resolve(import.meta.dirname, "public", asset);
         if (existsSync(src)) {
           copyFileSync(src, resolve(docs, asset));

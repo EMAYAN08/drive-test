@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight, Eye, RotateCcw, Shuffle } from "lucide-react";
-import { signs, type SignGroup, type SignItem } from "../data/guide";
+import type { SignGroup, SignItem } from "../data/guide";
+import type { ProvincePack } from "../data/provinceTypes";
 import { SignSvg } from "../app/signs";
 
 type FlashFilter = "all" | "review" | SignGroup;
@@ -15,16 +16,19 @@ function shuffleList(arr: SignItem[]): SignItem[] {
 }
 
 export function SignFlashcards({
+  province,
   masteredIds,
   onMarkMastered,
   onMarkReview,
   onResetAll,
 }: {
+  province: ProvincePack;
   masteredIds: string[];
   onMarkMastered: (id: string) => void;
   onMarkReview: (id: string) => void;
   onResetAll: () => void;
 }) {
+  const { signs } = province;
   const [filter, setFilter] = useState<FlashFilter>("all");
   const [shuffledOrder, setShuffledOrder] = useState<string[] | null>(null);
   const [idx, setIdx] = useState(0);
@@ -39,7 +43,7 @@ export function SignFlashcards({
     if (!shuffledOrder) return base;
     const rank = new Map(shuffledOrder.map((id, i) => [id, i]));
     return [...base].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
-  }, [filter, masteredIds, shuffledOrder]);
+  }, [filter, masteredIds, shuffledOrder, signs]);
 
   const safeIdx = deck.length > 0 ? Math.min(idx, deck.length - 1) : 0;
   const current = deck[safeIdx];
@@ -205,7 +209,7 @@ export function SignFlashcards({
 
             <div className="my-5 flex flex-col items-center" aria-live="polite">
               <div className="w-36 h-36 rounded-2xl bg-surface border border-line flex items-center justify-center shadow-inner">
-                <SignSvg id={current.id} size={112} />
+                <SignSvg id={current.id} size={112} province={province.id} />
               </div>
 
               {revealed ? (
@@ -224,7 +228,7 @@ export function SignFlashcards({
                     <Eye className="w-4 h-4 text-blue" />
                     Tap card or press <kbd className="font-mono text-xs px-1.5 py-0.5 rounded bg-surface border border-line">Space</kbd> to reveal
                   </p>
-                  <p className="text-xs text-muted">Name the sign and state the exact Nova Scotia rule before flipping.</p>
+                  <p className="text-xs text-muted">Name the sign and state the exact {province.meta.name} rule before flipping.</p>
                 </div>
               )}
             </div>
